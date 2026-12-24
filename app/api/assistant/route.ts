@@ -1,0 +1,10 @@
+import { z } from 'zod';
+import { api, body } from '@/lib/api';
+import { ask } from '@/lib/assistant';
+import { AppError } from '@/lib/errors';
+const Input = z.object({ question: z.string().trim().min(2, 'Write a question.').max(2000), tenderId: z.uuid().optional(), history: z.array(z.object({ role: z.enum(['user', 'assistant']), text: z.string().max(8000) })).max(20).default([]) });
+export const POST = api(null, async ({ req, user }) => {
+  const i = await body(req, Input);
+  try { return await ask(user, i.question, i.history, i.tenderId); }
+  catch (e: any) { if (/Gemini/.test(e?.message)) throw new AppError(503, `${e.message} Try again in a moment.`, 'ai_unavailable'); throw e; }
+});
