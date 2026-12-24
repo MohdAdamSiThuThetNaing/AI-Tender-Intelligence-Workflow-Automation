@@ -1,0 +1,6 @@
+import { defineConfig } from 'vitest/config';
+import { fileURLToPath } from 'node:url';
+export default defineConfig({
+  resolve: { alias: { '@': fileURLToPath(new URL('.', import.meta.url)) } },
+  test: { fileParallelism: false, testTimeout: 60_000, hookTimeout: 60_000, include: ['tests/**/*.test.ts'] },
+});
