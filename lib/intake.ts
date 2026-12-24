@@ -1,0 +1,202 @@
+import { ai } from './ai';
+import { CATEGORIES, FIELDS, LISTS, type Analysis, type Field, type Opportunity } from './ai/types';
+import { audit } from './audit';
+import { one, q, tx, type Db, type Row } from './db';
+import { saveDocument } from './documents';
+import { enqueue } from './jobs';
+import { findMatch } from './match';
+import { ext, locate, parseEmail, parseFile, unzip, type InFile, type Parsed } from './parse';
+import { getSettings, type Settings } from './settings';
+import { normRef, similar, validTz, writtenTz, zonedToUtc } from './text';
+
+type Doc = InFile & { parsed: Parsed; id?: string };
+type Checked = { value: string; quote: string; page: number | null; filename: string };
+type Outcome = { tenderId?: string; code?: string; outcome: string; note: string };
+
+/** Opens emails and ZIP files and reads every file inside. */
+async function open(f: InFile, depth = 0): Promise<Doc[]> {
+  const e = ext(f.filename);
+  if (e === 'zip' && depth < 2) return (await Promise.all((await unzip(f.content)).map((x) => open(x, depth + 1)))).flat();
+  if (e === 'eml') {
+    const m = await parseEmail(f.content);
+    const inner = depth < 2 ? (await Promise.all(m.attachments.map((a) => open(a, depth + 1).catch((err) => [{ ...a, parsed: { status: 'corrupt', text: '', error: err.message } as Parsed }])))).flat() : [];
+    return [{ ...f, parsed: { status: 'ok', text: m.text } }, ...inner];
+  }
+  let parsed = await parseFile(f);
+  if (parsed.status === 'needs_ocr' && ai().ocr) parsed = { status: 'ok', text: await ai().ocr!(f.content) };
+  return [{ ...f, parsed }];
+}
+
+/**
+ * Keeps a value only if its quote really is in one of the documents.
+ * This is the guard against invented information, whatever the AI returns.
+ */
+function check(o: Opportunity, docs: Doc[]) {
+  const find = (quote: string | null) => { for (const d of docs) { const at = locate(quote, d.parsed.text); if (at) return { page: at.page, filename: d.filename }; } return null; };
+  const fields: Partial<Record<Field, Checked>> = {};
+  const rejected: string[] = [];
+  for (const f of FIELDS) {
+    const { value, quote } = o.fields[f];
+    if (!value?.trim()) continue;
+    const at = find(quote);
+    const okShape = f === 'closing' ? /^\d{4}-\d\d-\d\d(T\d\d:\d\d)?$/.test(value) && !isNaN(Date.parse(value.slice(0, 10)))
+      : f === 'publication_date' ? /^\d{4}-\d\d-\d\d$/.test(value) && !isNaN(Date.parse(value)) : f === 'timezone' ? validTz(value) : f === 'reference' || f === 'title' ? !!find(value) : true;
+    if (at && okShape) fields[f] = { value: value.trim(), quote: quote!, ...at }; else rejected.push(f);
+  }
+  const lists = Object.fromEntries(LISTS.map((l) => [l, o.lists[l].flatMap((i) => { const at = find(i.quote); if (!at) rejected.push(l); return at ? [{ text: i.text, quote: i.quote, ...at }] : []; })]));
+  const requirements = o.requirements.flatMap((r) => { const at = find(r.quote); if (!at) rejected.push('requirement'); return at ? [{ ...r, ...at }] : []; });
+  return { fields, lists, requirements, rejected };
+}
+type Facts = ReturnType<typeof check>;
+
+const COLUMN: Partial<Record<Field, string>> = { title: 'title', reference: 'reference', client: 'client', publication_date: 'publication_date', location: 'location', project_type: 'project_type', portfolio: 'portfolio', scope: 'scope', submission_instructions: 'submission_instructions' };
+const COMPARED: Field[] = ['reference', 'client', 'publication_date', 'closing'];
+
+export const TENDER_COLUMNS = new Set([...Object.values(COLUMN), 'closing_at', 'closing_has_time', 'timezone', 'timezone_assumed']);
+
+/** Writes what a document says into a tender. "addendum" replaces the closing date; other documents only fill gaps and report conflicts. */
+async function applyFacts(db: Db, t: Row, facts: Facts, ids: Map<string, string>, addendum: boolean, s: Settings, provider: string, fresh: boolean) {
+  const set: Row = {}, evidence: Row = { ...t.evidence };
+  const note: string[] = [];
+  const proof = (c: Checked) => ({ documentId: ids.get(c.filename), filename: c.filename, quote: c.quote, page: c.page, provider });
+  const change = (field: string, old: unknown, val: unknown, c: Checked, status = 'applied') =>
+    q('insert into changes (tender_id, field, old_value, new_value, document_id, quote, origin, status) values ($1,$2,$3,$4,$5,$6,$7,$8)', [t.id, field, old ?? null, val, ids.get(c.filename), c.quote, addendum ? 'addendum' : 'document', status], db);
+
+  const f = facts.fields;
+  if (f.closing) {
+    const written = writtenTz(f.closing.quote);
+    const tz = written ?? f.timezone?.value ?? t.timezone ?? s.general.defaultTimezone;
+    const at = zonedToUtc(f.closing.value, tz), hasTime = f.closing.value.includes('T');
+    // An addendum that gives only a new date keeps no old time: the time must be stated again or checked.
+    const old = t.closing_at ? new Date(t.closing_at) : null;
+    if (!old || (addendum && +old !== +at)) {
+      Object.assign(set, { closing_at: at, closing_has_time: hasTime, timezone: tz, timezone_assumed: !written && !f.timezone && (!t.timezone || t.timezone_assumed) });
+      evidence.closing = proof(f.closing);
+      if (!fresh) { await change('closing', old?.toISOString(), at.toISOString(), f.closing); note.push('closing date updated'); }
+    } else if (old && +old !== +at) { await change('closing', old.toISOString(), at.toISOString(), f.closing, 'conflict'); note.push('closing date conflicts'); }
+  }
+  for (const [field, col] of Object.entries(COLUMN) as [Field, string][]) {
+    const c = f[field];
+    if (!c || (fresh && field === 'title')) { if (c) evidence[field] = proof(c); continue; }
+    if (t[col] === null || t[col] === '') { set[col] = c.value; evidence[field] = proof(c); if (!fresh) { await change(field, null, c.value, c); note.push(`${field.replace(/_/g, ' ')} added`); } continue; }
+    const same = field === 'reference' ? normRef(t[col]) === normRef(c.value) : field === 'client' ? similar(t[col], c.value) > 0.7 : t[col] === c.value;
+    if (COMPARED.includes(field) && !same) { await change(field, t[col], c.value, c, 'conflict'); note.push(`${field} conflicts`); }
+  }
+  const lists: Row = { ...t.lists };
+  for (const l of LISTS) {
+    const have: any[] = lists[l] ?? [];
+    for (const i of facts.lists[l] as any[]) if (!have.some((h) => similar(h.text, i.text) > 0.92)) have.push({ ...i, documentId: ids.get(i.filename) });
+    lists[l] = have;
+  }
+  const reqs = await q('select text from requirements where tender_id = $1', [t.id], db);
+  let added = 0;
+  for (const r of facts.requirements) {
+    if (reqs.some((x) => similar(x.text, r.text) > 0.92)) continue;
+    await q('insert into requirements (tender_id, text, category, mandatory, document_id, quote, page) values ($1,$2,$3,$4,$5,$6,$7)', [t.id, r.text, r.category, r.mandatory, ids.get(r.filename), r.quote, r.page], db);
+    reqs.push(r); added++;
+  }
+  if (added && !fresh) { note.push(`${added} requirement${added > 1 ? 's' : ''} added`); await q(`insert into changes (tender_id, field, new_value, document_id, origin) values ($1,'requirements',$2,$3,$4)`, [t.id, `${added} added`, [...ids.values()][0], addendum ? 'addendum' : 'document'], db); }
+
+  const cols = Object.keys(set);
+  const redo = [...cols, ...(set.closing_at ? ['closing'] : [])]; // changed values must be confirmed again
+  await q(`update tenders set ${cols.map((c, i) => `${c} = $${i + 5}, `).join('')} lists = $2, evidence = $3,
+    confirmed_fields = (select coalesce(array_agg(x), '{}') from unnest(confirmed_fields) x where not x = any($4)), version = version + 1, updated_at = now() where id = $1`,
+    [t.id, JSON.stringify(lists), JSON.stringify(evidence), redo, ...cols.map((c) => set[c])], db);
+  return note;
+}
+
+async function attach(db: Db, tenderId: string, docs: Doc[], kind: string, userId: string | null) {
+  const ids = new Map<string, string>();
+  let added = 0;
+  for (const d of docs) { const r = await saveDocument(db, { tenderId, filename: d.filename, content: d.content, parsed: d.parsed, kind, userId }); ids.set(d.filename, r.id); if (r.added) { added++; await audit(db, null, 'Document added', { tenderId, documentId: r.id, detail: { file: d.filename, kind } }); } }
+  return { ids, added };
+}
+
+async function route(db: Db, a: Analysis, o: Opportunity, docs: Doc[], intake: Row, s: Settings, provider: string): Promise<Outcome> {
+  const facts = check(o, docs);
+  const f = facts.fields;
+  const get = (k: Field) => f[k]?.value ?? null;
+  const hashes = (await q('select sha256 from documents where id = $1', [intake.document_id], db)).map((r) => r.sha256);
+  // Tenders are compared even after a person has chosen, so that the other opportunities in a digest still find their own tender.
+  const found = await findMatch(db, { reference: get('reference'), title: get('title'), client: get('client'), hashes });
+  const match = intake.target_tender_id && !(a.opportunities.length > 1 && found?.certain)
+    ? { tender: (await one('select * from tenders where id = $1', [intake.target_tender_id], db))!, certain: true, why: 'Chosen by a person.' }
+    : intake.force_new && !found?.certain ? null : found;
+
+  const change = a.category === 'addendum' || a.category === 'deadline_extension';
+  const message = ['correspondence', 'go_no_go', 'outcome'].includes(a.category);
+
+  if (match && !match.certain) return { tenderId: match.tender.id, code: match.tender.code, outcome: 'needs_review', note: `Possible duplicate of ${match.tender.code}. ${match.why}` };
+  if (!match && (change || message) && !intake.force_new) return { outcome: 'needs_review', note: `${CATEGORIES[a.category]}, but no matching tender was found. Choose the tender it belongs to.` };
+
+  if (match) {
+    const t = (await one('select * from tenders where id = $1 for update', [match.tender.id], db))!;
+    const { ids, added } = await attach(db, t.id, docs, change ? 'addendum' : message ? 'correspondence' : 'original', intake.created_by);
+    if (!added) return { tenderId: t.id, code: t.code, outcome: 'duplicate', note: `Already registered as ${t.code}. ${match.why} Nothing was changed.` };
+    if (message) { await enqueue(db, 'sync', t.id); return { tenderId: t.id, code: t.code, outcome: 'linked', note: a.category === 'outcome' ? 'Filed with the tender. Open it to record the result.' : 'Filed with the tender.' }; }
+    const note = await applyFacts(db, t, facts, ids, change, s, provider, false);
+    await audit(db, null, change ? 'Addendum applied' : 'Document information added', { tenderId: t.id, detail: { changes: note, reason: match.why } });
+    await enqueue(db, 'assess', t.id); await enqueue(db, 'sync', t.id);
+    return { tenderId: t.id, code: t.code, outcome: change ? 'updated' : 'duplicate', note: `${change ? 'Updated' : 'Already registered as'} ${t.code}. ${note.length ? `Changes: ${note.join(', ')}.` : 'No details changed.'}` };
+  }
+
+  const title = get('title') ?? (get('reference') ? `Tender ${get('reference')}` : null);
+  if (!title) return { outcome: 'needs_review', note: 'No tender title was found in this document.' };
+  const t = (await one('insert into tenders (title, source, created_by, confidential) values ($1,$2,$3,false) returning *', [title.slice(0, 300), intake.filename, intake.created_by], db))!;
+  const { ids } = await attach(db, t.id, docs, 'original', intake.created_by);
+  await applyFacts(db, t, facts, ids, false, s, provider, true);
+  await audit(db, null, 'Tender registered', { tenderId: t.id, detail: { from: intake.filename, provider, ...(facts.rejected.length ? { discarded: facts.rejected, why: 'The quoted source text was not found in the document.' } : {}) } });
+  await enqueue(db, 'assess', t.id);
+  return { tenderId: t.id, code: t.code, outcome: 'created', note: `Registered as ${t.code}.` };
+}
+
+export async function processIntake(id: string) {
+  const intake = await one(`update intakes set status = 'processing', error = null, updated_at = now() where id = $1 and status in ('queued','processing') returning *`, [id]);
+  if (!intake) return;
+  const file = (await one('select filename, content from documents where id = $1', [intake.document_id]))!;
+  const review = (error: string) => q(`update intakes set status = 'needs_review', error = $2, updated_at = now() where id = $1`, [id, error]);
+
+  let docs: Doc[];
+  try { docs = await open(file as InFile); } catch (e: any) {
+    if (/Gemini/.test(e.message)) throw e; // temporary: the job is retried
+    return review(e.message);              // a damaged or locked file will not improve by retrying
+  }
+  const readable = docs.filter((d) => d.parsed.status === 'ok');
+  // Two files with the same name inside one ZIP must stay separate documents.
+  const seen = new Map<string, number>();
+  for (const d of docs) { const n = (seen.get(d.filename) ?? 0) + 1; seen.set(d.filename, n); if (n > 1) d.filename = d.filename.replace(/(\.[^.]+)?$/, ` (${n})$1`); }
+  if (!readable.length) {
+    if (intake.target_tender_id) await tx(async (db) => { await attach(db, intake.target_tender_id, docs, 'original', intake.created_by); await enqueue(db, 'sync', intake.target_tender_id); });
+    return review(docs[0]?.parsed.error ?? 'No readable files were found.');
+  }
+
+  const s = await getSettings();
+  const provider = ai();
+  const text = readable.map((d) => (docs.length > 1 ? `File: ${d.filename}\n` : '') + d.parsed.text).join('\n\n');
+  const a = await provider.analyse({ text, filename: file.filename, portfolios: s.profile.portfolios });
+
+  await tx(async (db) => {
+    await q('select pg_advisory_xact_lock(7001)', [], db); // one at a time, so two uploads cannot both create the same tender
+    let out: Outcome[] = [];
+    if (intake.target_tender_id && !a.opportunities.length) {
+      await attach(db, intake.target_tender_id, docs, 'original', intake.created_by);
+      await enqueue(db, 'sync', intake.target_tender_id);
+      out = [{ tenderId: intake.target_tender_id, outcome: 'linked', note: 'Added to the tender.' }];
+    } else if (a.category !== 'admin') {
+      for (const o of a.opportunities) out.push(await route(db, a, o, docs, intake, s, provider.name));
+    }
+    const status = out.some((x) => x.outcome === 'needs_review') || (!out.length && a.category !== 'admin') ? 'needs_review' : 'done';
+    const locked = docs.filter((d) => d.parsed.status !== 'ok').map((d) => `${d.filename}: ${d.parsed.error}`);
+    await q(`update intakes set status = $2, category = $3, confidence = $4, reason = $5, provider = $6, result = $7, error = $8, updated_at = now() where id = $1`,
+      [id, status, a.category, a.confidence, a.reason, provider.name, JSON.stringify(out), locked.join(' ') || null], db);
+  });
+}
+
+export async function createIntake(f: InFile, userId: string, targetTenderId?: string) {
+  return tx(async (db) => {
+    const d = await saveDocument(db, { tenderId: null, filename: f.filename, content: f.content, userId });
+    const i = (await one('insert into intakes (document_id, filename, target_tender_id, created_by) values ($1,$2,$3,$4) returning id', [d.id, f.filename, targetTenderId ?? null, userId], db))!;
+    await enqueue(db, 'intake', i.id);
+    return i.id as string;
+  });
+}

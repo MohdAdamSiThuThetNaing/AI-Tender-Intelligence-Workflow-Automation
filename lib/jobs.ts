@@ -1,0 +1,55 @@
+import { one, q, type Db } from './db';
+
+export type JobType = 'intake' | 'assess' | 'sync' | 'handover';
+
+/** Queues work. Call it inside the same transaction as the change that needs it, so neither can get lost. */
+export async function enqueue(db: Db | undefined, type: JobType, id: string) {
+  await q(`insert into jobs (type, payload, dedupe_key) values ($1, $2, $3)
+    on conflict (dedupe_key) where status = 'queued' do update set run_at = now(), attempts = 0`, [type, JSON.stringify({ id }), `${type}:${id}`], db);
+  if (type === 'sync') await q(`update tenders set sync_status = 'pending' where id = $1`, [id], db);
+}
+
+async function handler(type: JobType, id: string) {
+  if (type === 'intake') return (await import('./intake')).processIntake(id);
+  if (type === 'assess') return (await import('./assess')).assessTender(id);
+  if (type === 'sync') return (await import('./sync')).syncTender(id);
+  if (type === 'handover') return (await import('./handover')).deliverPackage(id);
+}
+
+/** Takes one job at a time. SKIP LOCKED lets several workers run without taking the same job. */
+async function next() {
+  return one(`update jobs set status = 'running', attempts = attempts + 1, locked_at = now() where id = (
+    select id from jobs where (status = 'queued' and run_at <= now()) or (status = 'running' and locked_at < now() - interval '10 minutes')
+    order by run_at, id for update skip locked limit 1) returning *`);
+}
+
+export async function runJobs(max = 100) {
+  let n = 0;
+  for (let job; n < max && (job = await next()); n++) {
+    try {
+      await handler(job.type, job.payload.id);
+      await q(`update jobs set status = 'done', last_error = null where id = $1`, [job.id]);
+    } catch (e: any) {
+      const giveUp = job.attempts >= job.max_attempts;
+      console.error(`[jobs] ${job.type} ${job.payload.id} attempt ${job.attempts} failed: ${e.message}`);
+      if (giveUp) {
+        await q(`update jobs set status = 'failed', last_error = $2 where id = $1`, [job.id, e.message]);
+        if (job.type === 'intake') await q(`update intakes set status = 'failed', error = $2, updated_at = now() where id = $1`, [job.payload.id, e.message]);
+        if (job.type === 'handover') await q(`update packages set delivery_status = 'failed' where id = $1`, [job.payload.id]);
+      } else {
+        // If the same work was queued again meanwhile, the newer job replaces this retry.
+        await q(`update jobs set status = case when exists (select 1 from jobs j where j.dedupe_key = $3 and j.status = 'queued') then 'done' else 'queued' end,
+          run_at = now() + make_interval(secs => $4), last_error = $2 where id = $1`, [job.id, e.message, job.dedupe_key, 5 * 3 ** (job.attempts - 1)]);
+      }
+    }
+  }
+  return n;
+}
+
+const g = globalThis as typeof globalThis & { __worker?: NodeJS.Timeout; __busy?: boolean };
+export function kick() {
+  if (process.env.JOBS === 'manual' || g.__busy) return;
+  g.__busy = true;
+  runJobs().catch((e) => console.error('[jobs]', e.message)).finally(() => { g.__busy = false; });
+}
+export function startWorker() { if (!g.__worker) g.__worker = setInterval(kick, 2000); }
