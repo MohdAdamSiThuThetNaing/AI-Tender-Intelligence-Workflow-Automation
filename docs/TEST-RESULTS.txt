@@ -1,0 +1,76 @@
+
+> tender-desk@0.1.0 test
+> vitest run
+
+
+ RUN  v5.1.2 /Users/mohammedadam/Downloads/ai-tender-intelligent-workflow-automation
+
+stderr | tests/reliability.test.ts > files that cannot be read > reports damaged, empty and locked files, and creates nothing
+Warning: Indexing all PDF objects
+
+npm warn Unknown cli config "--skipwarn". This will stop working in the next major version of npm.
+stderr | tests/reliability.test.ts > Gemini connection (against a local stand-in server) > keeps the file and can try again after a complete failure
+[jobs] intake 2e5c16d5-5725-4965-9df7-9af88301c583 attempt 1 failed: Gemini error 500. x
+
+stderr | tests/reliability.test.ts > Gemini connection (against a local stand-in server) > keeps the file and can try again after a complete failure
+[jobs] intake 2e5c16d5-5725-4965-9df7-9af88301c583 attempt 2 failed: Gemini error 500. x
+
+stderr | tests/reliability.test.ts > Gemini connection (against a local stand-in server) > keeps the file and can try again after a complete failure
+[jobs] intake 2e5c16d5-5725-4965-9df7-9af88301c583 attempt 3 failed: Gemini error 500. x
+
+stderr | tests/reliability.test.ts > Gemini connection (against a local stand-in server) > keeps the file and can try again after a complete failure
+[jobs] intake 2e5c16d5-5725-4965-9df7-9af88301c583 attempt 4 failed: Gemini error 500. x
+
+ ✓ tests/reliability.test.ts (26 tests) 11007ms
+   ✓ files that cannot be read (5)
+     ✓ reports damaged, empty and locked files, and creates nothing 790ms
+     ✓ keeps the good files of a ZIP and names the bad one 615ms
+     ✓ reads an email that has only HTML 517ms
+     ✓ sends a scanned PDF to OCR instead of guessing 421ms
+     ✓ refuses unknown types and people without the right 372ms
+   ✓ conflicting and uncertain information (4)
+     ✓ asks a person when a normal document disagrees, and keeps the current value 431ms
+     ✓ holds an addendum for an unknown tender, then applies it to the tender a person chooses 400ms
+     ✓ asks before treating similar tenders as one, and can register the second one 392ms
+     ✓ two different reference numbers are two tenders, even with the same title 382ms
+   ✓ approvals and concurrent work (5)
+     ✓ nobody can record Go while a mandatory requirement is not met 393ms
+     ✓ refuses a change made on an old version, and repeated or skipped steps 408ms
+     ✓ a Portfolio Leader decides only for the own portfolio 337ms
+     ✓ permissions can be changed in Settings 395ms
+     ✓ the audit log cannot be changed or deleted 381ms
+   ✓ confidential tenders (2)
+     ✓ are hidden everywhere from people without access 387ms
+     ✓ blocks requests from other sites 341ms
+   ✓ Excel register (2)
+     ✓ accepts edits, ignores a repeated import, and never takes a stage from Excel 607ms
+     ✓ creates a conflict when both sides changed 443ms
+   ✓ Gemini connection (against a local stand-in server) (4)
+     ✓ throws away a value when its quote is not in the document 395ms
+     ✓ waits and retries after a rate limit 394ms
+     ✓ keeps the file and can try again after a complete failure 410ms
+     ✓ drops source ids that the assistant made up 359ms
+   ✓ rules (4)
+     ✓ a high score does not override a failed or unchecked mandatory requirement 358ms
+     ✓ converts closing times with daylight saving 348ms
+     ✓ finds quotes on the right page 345ms
+     ✓ the library keeps old versions and never leaves its folder 355ms
+stderr | tests/scenarios.test.ts > demonstration scenarios > 15. recovers after a failed synchronisation without losing or repeating anything
+[jobs] sync 17c48c4e-f122-47c7-907e-92412ce5d9a0 attempt 1 failed: SharePoint could not be reached (simulated outage).
+
+stderr | tests/scenarios.test.ts > demonstration scenarios > 15. recovers after a failed synchronisation without losing or repeating anything
+[jobs] sync 17c48c4e-f122-47c7-907e-92412ce5d9a0 attempt 2 failed: SharePoint could not be reached (simulated outage).
+
+stderr | tests/scenarios.test.ts > demonstration scenarios > 15. recovers after a failed synchronisation without losing or repeating anything
+[jobs] sync 17c48c4e-f122-47c7-907e-92412ce5d9a0 attempt 3 failed: SharePoint could not be reached (simulated outage).
+
+stderr | tests/scenarios.test.ts > demonstration scenarios > 15. recovers after a failed synchronisation without losing or repeating anything
+[jobs] sync 17c48c4e-f122-47c7-907e-92412ce5d9a0 attempt 4 failed: SharePoint could not be reached (simulated outage).
+
+ ✓ tests/scenarios.test.ts (16 tests) 953ms
+
+ Test Files  2 passed (2)
+      Tests  42 passed (42)
+   Start at  21:02:28
+   Duration  12.60s (tests 96%, import 3%, transform 1%)
+
