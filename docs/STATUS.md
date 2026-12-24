@@ -8,9 +8,10 @@ Estimate per tender, assuming about 35,000 input tokens and 5,000 output tokens 
 
 | Model | Price per million tokens (input / output) | Per tender | 200 tenders a month |
 |---|---|---|---|
+| gemini-3.5-flash (default) | $1.50 / $9.00 | about $0.10 | about $20 |
 | gemini-3.5-flash-lite | $0.30 / $2.50 | about $0.02 | about $5 |
 
-Prices were read from Google's pricing page on 24 December 2026. Check the price of `gemini-3.5-flash` there before you give a figure for it. The token counts are assumptions and have not been measured. Google uses content sent through the free tier to improve its products, so use only invented or public documents with a free key.
+Prices were checked on 24 December 2026. The Flash-Lite price comes from Google's pricing page, and the Flash price from several price trackers. The token counts are assumptions and have not been measured. Output includes the model's thinking tokens, so the real cost can be higher. Google uses content sent through the free tier to improve its products, so use only invented or public documents with a free key.
 
 ## Completed
 
