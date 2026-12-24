@@ -1,0 +1,46 @@
+# Status
+
+## AI model and cost
+
+The default is `gemini-3.5-flash`. It returns JSON that follows a schema, reads long documents and can read scanned PDFs. `GEMINI_MODEL` changes it. Scoring, deadlines and permissions are normal code and cost nothing.
+
+Estimate per tender, assuming about 35,000 input tokens and 5,000 output tokens for reading and one assessment:
+
+| Model | Price per million tokens (input / output) | Per tender | 200 tenders a month |
+|---|---|---|---|
+| gemini-3.5-flash-lite | $0.30 / $2.50 | about $0.02 | about $5 |
+
+Prices were read from Google's pricing page on 24 December 2026. Check the price of `gemini-3.5-flash` there before you give a figure for it. The token counts are assumptions and have not been measured. Google uses content sent through the free tier to improve its products, so use only invented or public documents with a free key.
+
+## Completed
+
+- Intake of PDF, Word, Excel, email, ZIP and manual entries, with sources for each value
+- Eight message categories plus duplicate detection
+- Configurable scoring, company profile, permissions, folder paths and folder names
+- All eight workflow stages, with approval history and an append-only audit log
+- Simulated SharePoint library with versions, moves, retries and recovery
+- Register with search, filter, sort, Excel export and Excel import with conflict handling
+- Compliance matrix, checklist, internal deadlines, proposal handover and project handover
+- Assistant that respects permissions and shows its sources
+- 42 automated tests, including the 16 demonstration scenarios
+
+## Known limitations
+
+- **Gemini has been tested only against a local stand-in server, not the real service.** Extraction quality on real tenders is not measured yet.
+- SharePoint, WorkflowMax and the proposal application are simulated. There is no Microsoft Graph code yet.
+- Sign-in uses email and password. Entra ID is not connected.
+- Emails are uploaded as `.eml` files. Outlook `.msg` files and old `.doc` and `.xls` files are not supported.
+- Scanned documents need a Gemini key.
+- Search uses PostgreSQL full-text search, not embeddings, so it can miss passages that use different words.
+- Without a key, the rules read only clearly labelled documents, judge 5 of 11 criteria and answer a few fixed questions.
+- Excel synchronisation is a manual export and import.
+- Errors are written to the server log as JSON. No monitoring service is connected.
+- The worker runs inside the web server, so a server restart pauses it.
+
+## Next steps
+
+1. Measure extraction with a real key on 20 to 30 public tenders and compare with a person's reading.
+2. Add Entra ID sign-in and a Microsoft Graph provider on a test site.
+3. Read a shared mailbox through Graph.
+4. Add embeddings if the measured search quality needs them.
+5. Move the worker to its own process before heavier use.

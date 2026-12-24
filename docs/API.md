@@ -1,0 +1,55 @@
+# API
+
+Every route except `/api/login` and `/api/health` needs the session cookie. Errors look like this:
+
+```json
+{ "error": { "code": "conflict", "message": "Text that can be shown to the user." } }
+```
+
+Status codes: 400 invalid input, 401 not signed in, 403 role not allowed, 404 not found or not visible, 409 wrong stage or old version, 503 AI not available.
+
+| Method and path | Purpose | Permission |
+|---|---|---|
+| POST `/api/login`, `/api/logout` | Session | none / signed in |
+| GET `/api/health` | Is the database ready? | none |
+| POST `/api/intake` | Upload files: form field `files`, optional `tenderId`. Returns 202; reading continues in the background | `tender.create` |
+| POST `/api/intake/{id}` | `{"action":"retry"\|"dismiss"\|"create"}` or `{"action":"link","tenderId"}` | `tender.create` |
+| GET `/api/tenders` | Register. Query: `search`, `stage`, `closing` (days), `sort` | signed in |
+| POST `/api/tenders` | Register by hand: `title`, and optional `client`, `reference`, `closing`, `location`, `portfolio`, `scope` | `tender.create` |
+| GET `/api/tenders/{id}` | One tender with everything that belongs to it | signed in |
+| POST `/api/tenders/{id}/actions` | Every change to a tender, see below | depends on the action |
+| GET `/api/tenders/{id}/compliance` | Compliance matrix as Excel | signed in |
+| GET `/api/documents/{id}` | Download a document | signed in |
+| GET `/api/register/export` | Register as Excel | signed in |
+| POST `/api/register/import` | Excel file in the form field `file` | `register.sync` |
+| POST `/api/assistant` | `{"question","tenderId"?,"history"?}` returns `answer`, `sources`, `provider`, `unsupported` | signed in |
+| GET, PUT `/api/settings` | PUT `{"key","value"}` | `settings.manage` |
+
+## Actions
+
+Send `version` from the tender you last loaded. An old version returns 409.
+
+```json
+{ "version": 7, "action": "formal", "decision": "go", "comments": "Strong fit." }
+```
+
+| Action | Other fields | Stage |
+|---|---|---|
+| `pursuit` | `decision`: pursue, decline, more_info; `comments` | pursuit |
+| `create_folder` | | administration or later |
+| `request_formal` | | administration |
+| `formal` | `decision`: go, no_go, hold; `comments` | go_no_go |
+| `compliance_review` | | proposal |
+| `submit` | `submittedAt`, `method`, `confirmation`, `documentIds` | submission |
+| `outcome` | `outcome`: won, lost, withdrawn; `feedback`, `reasons`, `lessons` | awaiting, or any open stage for withdrawn |
+| `requirement` | `requirementId`, `status`, `reason`, `response`, `ownerId` | open |
+| `edit`, `confirm`, `assign`, `documents_complete`, `reassess`, `resolve_change` | see `lib/workflow.ts` | open |
+| `confidential`, `retry_sync`, `send_handover` | see `lib/workflow.ts` | any |
+
+## Handover packages
+
+A formal Go creates `tender-desk/proposal-handover`, version 1: tender, deliverables, evaluation criteria, risks, compliance matrix with sources, required documents, submission instructions, responsibilities, internal deadlines, checklist and document list.
+
+A win creates `tender-desk/project-handover`, version 1: project, contact, deliverables, risks, commitments from the proposal, submission and folder.
+
+A receiving system gets the package together with its id. The id is the idempotency key: if the same id arrives twice, it must be handled once. Both receivers in this version are simulated and return numbers that start with `SIM-`.

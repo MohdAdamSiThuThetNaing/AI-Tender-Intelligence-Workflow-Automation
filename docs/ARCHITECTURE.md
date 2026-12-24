@@ -1,0 +1,132 @@
+# Architecture
+
+```mermaid
+flowchart LR
+  B[Browser] --> P[Next.js pages]
+  B --> A[API routes]
+  A --> W[Workflow rules<br/>role, stage, version]
+  A --> I[Intake queue]
+  W --> DB[(PostgreSQL)]
+  I --> DB
+  J[Background worker] --> DB
+  J --> R[File readers<br/>PDF, Word, Excel, email, ZIP]
+  J --> AI{{AI provider}}
+  AI --> G[Gemini]
+  AI --> F[Fixed rules, no key]
+  J --> S{{SharePoint provider}}
+  S --> SIM[Simulated library]
+  S -.later.-> GR[Microsoft Graph]
+  J --> H{{Handover adapter}}
+  H --> SR[Simulated receivers]
+  H -.later.-> WM[WorkflowMax, Proposal app]
+```
+
+One Next.js application serves the pages, the API and the worker. PostgreSQL holds all data, including the original files and the job queue. That keeps the setup small, and a change and the work that follows from it are saved in the same transaction.
+
+## Workflow
+
+```mermaid
+stateDiagram-v2
+  [*] --> identified
+  identified --> pursuit: assessment done
+  pursuit --> administration: Pursue
+  pursuit --> declined: Decline
+  administration --> go_no_go: sent to review
+  go_no_go --> go_no_go: Hold
+  go_no_go --> proposal: Go
+  go_no_go --> declined: No-Go
+  proposal --> submission: compliance review done
+  submission --> awaiting: submission recorded
+  awaiting --> won
+  awaiting --> lost
+  note right of awaiting: Withdrawn is possible from every open stage
+```
+
+`lib/workflow.ts` is the only code that moves a tender. For each action it checks the role, the stage and the record version inside one transaction.
+
+## Database
+
+```mermaid
+erDiagram
+  users ||--o{ sessions : has
+  users ||--o{ decisions : makes
+  tenders ||--o{ documents : has
+  documents ||--o{ chunks : "is searched by"
+  documents ||--o{ intakes : "arrives as"
+  tenders ||--o{ requirements : has
+  tenders ||--o{ assessments : has
+  tenders ||--o{ decisions : has
+  tenders ||--o{ changes : has
+  tenders ||--o{ packages : has
+  tenders ||--o| submissions : has
+  tenders ||--o| outcomes : has
+  tenders ||--o{ audit_log : has
+  tenders { uuid id PK
+    text code UK
+    text stage
+    jsonb evidence
+    int version }
+  requirements { uuid id PK
+    bool mandatory
+    text status
+    text quote }
+  changes { uuid id PK
+    text field
+    text origin
+    text status }
+  jobs { bigint id PK
+    text type
+    text status
+    int attempts }
+  settings { text key PK
+    jsonb value }
+```
+
+The full definition is in `migrations/0001_init.sql`.
+
+## Main decisions
+
+**No invented information.** The AI must give an exact quote for every value. `check()` in `lib/intake.ts` searches for that quote in the document. If it is not there, the value is thrown away and the audit log says so. This does not depend on the AI behaving well.
+
+**Scoring in plain code.** The AI judges single criteria. `score()` in `lib/assess.ts` calculates the weighted average and applies the limits:
+
+1. A mandatory requirement that is not met gives No-Go, whatever the score. The server also refuses a formal Go.
+2. A mandatory requirement that is not checked limits the advice to Hold.
+3. If less than 60% of the total weight could be judged, the advice is Hold.
+
+**Duplicates.** Same reference number and client, the same file, or the same title and client: the file joins the existing tender. Similar but not certain: a person chooses. Different reference numbers are always different tenders.
+
+**Addenda.** An addendum replaces the closing date and records the old value, the new value and the quote. Any other document only fills empty fields. If it disagrees with a stored value, a person chooses.
+
+**Database or Excel?** The database is always authoritative for stage, decisions, scores and dates. Those columns are ignored on import. Title, reference, client, location and portfolio may be edited in Excel. Each exported row carries the record version. If the version still matches, the Excel edit is accepted. If not, both sides may have changed, so it becomes a conflict for a person. An empty cell never deletes a value.
+
+**Folders.** `syncTender()` in `lib/sync.ts` compares the library with the database and does only what is missing. It can stop at any point and run again. The folder name is fixed when the folder is created, so renaming a tender never makes a second folder. Nothing in the library is deleted or replaced; older content is kept as a version.
+
+**Access.** `visibility()` in `lib/auth.ts` is the one rule for who sees a tender. Lists, downloads, exports and the assistant all use it. The assistant collects only permitted facts before anything goes to the AI.
+
+## When something fails
+
+| Problem | What happens |
+|---|---|
+| Damaged, empty, locked or unsupported file | Nothing is created. The inbox explains the problem |
+| Gemini rate limit or outage | Retries with growing pauses, then "Failed" with a Try again button. The file is kept |
+| Wrong AI output format | Checked against a schema. One more try, then it counts as a failure |
+| SharePoint outage or interrupted upload | The tender shows the problem. Up to 4 attempts, then a manual retry. Files are written under a temporary name first |
+| Two people change one tender | The second person gets a message and the latest version |
+| Repeated or skipped workflow step | Refused |
+| Server stops during a job | Another run takes the job after 10 minutes |
+
+## Connecting Microsoft Graph
+
+Write a class with the methods of `SharePointProvider` in `lib/sharepoint/types.ts` and return it from `lib/sharepoint/index.ts`.
+
+| Method | Microsoft Graph |
+|---|---|
+| `sites` | `GET /sites?search=`, `GET /sites/{id}/drives` |
+| `list`, `exists` | `GET /drives/{id}/root:/{path}:/children`, `GET /drives/{id}/root:/{path}` |
+| `ensureFolder` | `POST /drives/{id}/items/{parent}/children` with `conflictBehavior: fail`. A 409 means it exists |
+| `upload` | `PUT .../content` for small files, `createUploadSession` for large files. SharePoint keeps the versions |
+| `download` | `GET .../content` |
+| `move` | `PATCH /drives/{id}/items/{id}` with a new `parentReference` |
+
+Prefer the permission `Sites.Selected`, which limits the app to chosen sites. Entra ID sign-in would replace `login()` in `lib/auth.ts`; roles and sessions stay the same. Outlook would call `createIntake()` with each message as an `.eml` file.
