@@ -3,74 +3,74 @@
 > vitest run
 
 
- RUN  v5.1.2 /Users/mohammedadam/Downloads/ai-tender-intelligent-workflow-automation
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90m/Users/mohammedadam/Downloads/ai-tender-intelligent-workflow-automation[39m
 
-stderr | tests/reliability.test.ts > files that cannot be read > reports damaged, empty and locked files, and creates nothing
-Warning: Indexing all PDF objects
+[90mstderr[2m | tests/reliability.test.ts[2m > [22m[2mfiles that cannot be read[2m > [22m[2mreports damaged, empty and locked files, and creates nothing
+[22m[39mWarning: Indexing all PDF objects
+
+[90mstderr[2m | tests/reliability.test.ts[2m > [22m[2mGemini connection (against a local stand-in server)[2m > [22m[2mkeeps the file and can try again after a complete failure
+[22m[39m[jobs] intake cf7512ad-8b4c-4038-826c-5f05dffa2172 attempt 1 failed: Gemini error 500. x
+
+[90mstderr[2m | tests/reliability.test.ts[2m > [22m[2mGemini connection (against a local stand-in server)[2m > [22m[2mkeeps the file and can try again after a complete failure
+[22m[39m[jobs] intake cf7512ad-8b4c-4038-826c-5f05dffa2172 attempt 2 failed: Gemini error 500. x
+
+[90mstderr[2m | tests/reliability.test.ts[2m > [22m[2mGemini connection (against a local stand-in server)[2m > [22m[2mkeeps the file and can try again after a complete failure
+[22m[39m[jobs] intake cf7512ad-8b4c-4038-826c-5f05dffa2172 attempt 3 failed: Gemini error 500. x
+
+[90mstderr[2m | tests/reliability.test.ts[2m > [22m[2mGemini connection (against a local stand-in server)[2m > [22m[2mkeeps the file and can try again after a complete failure
+[22m[39m[jobs] intake cf7512ad-8b4c-4038-826c-5f05dffa2172 attempt 4 failed: Gemini error 500. x
 
 npm warn Unknown cli config "--skipwarn". This will stop working in the next major version of npm.
-stderr | tests/reliability.test.ts > Gemini connection (against a local stand-in server) > keeps the file and can try again after a complete failure
-[jobs] intake 2e5c16d5-5725-4965-9df7-9af88301c583 attempt 1 failed: Gemini error 500. x
+ [32m✓[39m tests/reliability.test.ts [2m([22m[2m26 tests[22m[2m)[22m[33m 10018[2mms[22m[39m
+   [32m✓[39m files that cannot be read [2m(5)[22m
+     [33m[2m✓[22m[39m reports damaged, empty and locked files, and creates nothing[33m 442[2mms[22m[39m
+     [33m[2m✓[22m[39m keeps the good files of a ZIP and names the bad one[33m 427[2mms[22m[39m
+     [33m[2m✓[22m[39m reads an email that has only HTML[33m 441[2mms[22m[39m
+     [33m[2m✓[22m[39m sends a scanned PDF to OCR instead of guessing[33m 337[2mms[22m[39m
+     [33m[2m✓[22m[39m refuses unknown types and people without the right[33m 338[2mms[22m[39m
+   [32m✓[39m conflicting and uncertain information [2m(4)[22m
+     [33m[2m✓[22m[39m asks a person when a normal document disagrees, and keeps the current value[33m 413[2mms[22m[39m
+     [33m[2m✓[22m[39m holds an addendum for an unknown tender, then applies it to the tender a person chooses[33m 460[2mms[22m[39m
+     [33m[2m✓[22m[39m asks before treating similar tenders as one, and can register the second one[33m 378[2mms[22m[39m
+     [33m[2m✓[22m[39m two different reference numbers are two tenders, even with the same title[33m 365[2mms[22m[39m
+   [32m✓[39m approvals and concurrent work [2m(5)[22m
+     [33m[2m✓[22m[39m nobody can record Go while a mandatory requirement is not met[33m 393[2mms[22m[39m
+     [33m[2m✓[22m[39m refuses a change made on an old version, and repeated or skipped steps[33m 402[2mms[22m[39m
+     [33m[2m✓[22m[39m a Portfolio Leader decides only for the own portfolio[33m 328[2mms[22m[39m
+     [33m[2m✓[22m[39m permissions can be changed in Settings[33m 413[2mms[22m[39m
+     [33m[2m✓[22m[39m the audit log cannot be changed or deleted[33m 380[2mms[22m[39m
+   [32m✓[39m confidential tenders [2m(2)[22m
+     [33m[2m✓[22m[39m are hidden everywhere from people without access[33m 369[2mms[22m[39m
+     [33m[2m✓[22m[39m blocks requests from other sites[33m 342[2mms[22m[39m
+   [32m✓[39m Excel register [2m(2)[22m
+     [33m[2m✓[22m[39m accepts edits, ignores a repeated import, and never takes a stage from Excel[33m 548[2mms[22m[39m
+     [33m[2m✓[22m[39m creates a conflict when both sides changed[33m 376[2mms[22m[39m
+   [32m✓[39m Gemini connection (against a local stand-in server) [2m(4)[22m
+     [33m[2m✓[22m[39m throws away a value when its quote is not in the document[33m 363[2mms[22m[39m
+     [33m[2m✓[22m[39m waits and retries after a rate limit[33m 348[2mms[22m[39m
+     [33m[2m✓[22m[39m keeps the file and can try again after a complete failure[33m 393[2mms[22m[39m
+     [33m[2m✓[22m[39m drops source ids that the assistant made up[33m 355[2mms[22m[39m
+   [32m✓[39m rules [2m(4)[22m
+     [33m[2m✓[22m[39m a high score does not override a failed or unchecked mandatory requirement[33m 348[2mms[22m[39m
+     [33m[2m✓[22m[39m converts closing times with daylight saving[33m 350[2mms[22m[39m
+     [33m[2m✓[22m[39m finds quotes on the right page[33m 337[2mms[22m[39m
+     [33m[2m✓[22m[39m the library keeps old versions and never leaves its folder[33m 338[2mms[22m[39m
+[90mstderr[2m | tests/scenarios.test.ts[2m > [22m[2mdemonstration scenarios[2m > [22m[2m15. recovers after a failed synchronisation without losing or repeating anything
+[22m[39m[jobs] sync 98230a38-e1f1-4e0d-9c28-f8181190764c attempt 1 failed: SharePoint could not be reached (simulated outage).
 
-stderr | tests/reliability.test.ts > Gemini connection (against a local stand-in server) > keeps the file and can try again after a complete failure
-[jobs] intake 2e5c16d5-5725-4965-9df7-9af88301c583 attempt 2 failed: Gemini error 500. x
+[90mstderr[2m | tests/scenarios.test.ts[2m > [22m[2mdemonstration scenarios[2m > [22m[2m15. recovers after a failed synchronisation without losing or repeating anything
+[22m[39m[jobs] sync 98230a38-e1f1-4e0d-9c28-f8181190764c attempt 2 failed: SharePoint could not be reached (simulated outage).
 
-stderr | tests/reliability.test.ts > Gemini connection (against a local stand-in server) > keeps the file and can try again after a complete failure
-[jobs] intake 2e5c16d5-5725-4965-9df7-9af88301c583 attempt 3 failed: Gemini error 500. x
+[90mstderr[2m | tests/scenarios.test.ts[2m > [22m[2mdemonstration scenarios[2m > [22m[2m15. recovers after a failed synchronisation without losing or repeating anything
+[22m[39m[jobs] sync 98230a38-e1f1-4e0d-9c28-f8181190764c attempt 3 failed: SharePoint could not be reached (simulated outage).
 
-stderr | tests/reliability.test.ts > Gemini connection (against a local stand-in server) > keeps the file and can try again after a complete failure
-[jobs] intake 2e5c16d5-5725-4965-9df7-9af88301c583 attempt 4 failed: Gemini error 500. x
+[90mstderr[2m | tests/scenarios.test.ts[2m > [22m[2mdemonstration scenarios[2m > [22m[2m15. recovers after a failed synchronisation without losing or repeating anything
+[22m[39m[jobs] sync 98230a38-e1f1-4e0d-9c28-f8181190764c attempt 4 failed: SharePoint could not be reached (simulated outage).
 
- ✓ tests/reliability.test.ts (26 tests) 11007ms
-   ✓ files that cannot be read (5)
-     ✓ reports damaged, empty and locked files, and creates nothing 790ms
-     ✓ keeps the good files of a ZIP and names the bad one 615ms
-     ✓ reads an email that has only HTML 517ms
-     ✓ sends a scanned PDF to OCR instead of guessing 421ms
-     ✓ refuses unknown types and people without the right 372ms
-   ✓ conflicting and uncertain information (4)
-     ✓ asks a person when a normal document disagrees, and keeps the current value 431ms
-     ✓ holds an addendum for an unknown tender, then applies it to the tender a person chooses 400ms
-     ✓ asks before treating similar tenders as one, and can register the second one 392ms
-     ✓ two different reference numbers are two tenders, even with the same title 382ms
-   ✓ approvals and concurrent work (5)
-     ✓ nobody can record Go while a mandatory requirement is not met 393ms
-     ✓ refuses a change made on an old version, and repeated or skipped steps 408ms
-     ✓ a Portfolio Leader decides only for the own portfolio 337ms
-     ✓ permissions can be changed in Settings 395ms
-     ✓ the audit log cannot be changed or deleted 381ms
-   ✓ confidential tenders (2)
-     ✓ are hidden everywhere from people without access 387ms
-     ✓ blocks requests from other sites 341ms
-   ✓ Excel register (2)
-     ✓ accepts edits, ignores a repeated import, and never takes a stage from Excel 607ms
-     ✓ creates a conflict when both sides changed 443ms
-   ✓ Gemini connection (against a local stand-in server) (4)
-     ✓ throws away a value when its quote is not in the document 395ms
-     ✓ waits and retries after a rate limit 394ms
-     ✓ keeps the file and can try again after a complete failure 410ms
-     ✓ drops source ids that the assistant made up 359ms
-   ✓ rules (4)
-     ✓ a high score does not override a failed or unchecked mandatory requirement 358ms
-     ✓ converts closing times with daylight saving 348ms
-     ✓ finds quotes on the right page 345ms
-     ✓ the library keeps old versions and never leaves its folder 355ms
-stderr | tests/scenarios.test.ts > demonstration scenarios > 15. recovers after a failed synchronisation without losing or repeating anything
-[jobs] sync 17c48c4e-f122-47c7-907e-92412ce5d9a0 attempt 1 failed: SharePoint could not be reached (simulated outage).
+ [32m✓[39m tests/scenarios.test.ts [2m([22m[2m16 tests[22m[2m)[22m[33m 875[2mms[22m[39m
 
-stderr | tests/scenarios.test.ts > demonstration scenarios > 15. recovers after a failed synchronisation without losing or repeating anything
-[jobs] sync 17c48c4e-f122-47c7-907e-92412ce5d9a0 attempt 2 failed: SharePoint could not be reached (simulated outage).
-
-stderr | tests/scenarios.test.ts > demonstration scenarios > 15. recovers after a failed synchronisation without losing or repeating anything
-[jobs] sync 17c48c4e-f122-47c7-907e-92412ce5d9a0 attempt 3 failed: SharePoint could not be reached (simulated outage).
-
-stderr | tests/scenarios.test.ts > demonstration scenarios > 15. recovers after a failed synchronisation without losing or repeating anything
-[jobs] sync 17c48c4e-f122-47c7-907e-92412ce5d9a0 attempt 4 failed: SharePoint could not be reached (simulated outage).
-
- ✓ tests/scenarios.test.ts (16 tests) 953ms
-
- Test Files  2 passed (2)
-      Tests  42 passed (42)
-   Start at  21:02:28
-   Duration  12.60s (tests 96%, import 3%, transform 1%)
+[2m Test Files [22m [1m[32m2 passed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[32m42 passed[39m[22m[90m (42)[39m
+[2m   Start at [22m 09:23:26
+[2m   Duration [22m 11.47s[2m (tests 97%, import 3%)[22m
 
