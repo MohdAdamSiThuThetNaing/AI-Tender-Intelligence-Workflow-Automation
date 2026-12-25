@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Fail, send } from './ui';
 export function LoginForm() {
   const [err, setErr] = useState(''), [busy, setBusy] = useState(false);
-  return <form className="card" onSubmit={async (e) => {
+  return <form className="stack" style={{ gap: 16 }} onSubmit={async (e) => {
     e.preventDefault(); setBusy(true); setErr('');
     try { await send('/api/login', Object.fromEntries(new FormData(e.currentTarget))); location.href = '/'; } catch (x: any) { setErr(x.message); setBusy(false); }
   }}>

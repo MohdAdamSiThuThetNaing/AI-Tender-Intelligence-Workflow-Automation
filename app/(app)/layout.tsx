@@ -5,5 +5,5 @@ import { ROLE_LABEL } from '@/lib/settings';
 export const dynamic = 'force-dynamic';
 export default async function Layout({ children }: { children: React.ReactNode }) {
   const u = await requireUser();
-  return <><Nav name={u.name} role={ROLE_LABEL[u.role]} admin={await can(u, 'settings.manage')} /><main>{children}</main></>;
+  return <div className="shell"><Nav name={u.name} role={ROLE_LABEL[u.role]} admin={await can(u, 'settings.manage')} /><main>{children}</main></div>;
 }

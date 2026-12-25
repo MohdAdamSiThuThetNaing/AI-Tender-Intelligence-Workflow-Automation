@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { fmtClosing } from '@/lib/text';
 import { recTone } from '@/lib/tone';
 import { Chat } from './chat';
+import { DateBlock } from './date';
 import { Upload } from './today';
 import { Fail, send } from './ui';
 
@@ -35,14 +36,14 @@ export function TenderView({ initial, portfolios, isAi, me }: { initial: any; po
   const show = (c: any, v: string | null) => (v === null ? 'empty' : c.field === 'closing' ? fmtClosing({ closing_at: v, closing_has_time: true, timezone: t.timezone }) : v);
 
   return <>
-    <div className="stack"><div className="row"><span className="soft">{t.code}</span>{t.confidential && <span className="tag warn">Confidential</span>}{closed && <span className={`tag ${t.stage === 'won' ? 'good' : ''}`}>{END[t.stage]}</span>}{working && <span className="tag info" role="status">Updating…</span>}</div>
-      <h1>{t.title}</h1><p className="soft">{t.client ?? 'Client not stated'}. Closing: {fmtClosing(t)}</p></div>
-    {!closed && <ol className="stages" aria-label="Progress">{FLOW.map(([k, l], i) => <li key={k} className={i < now ? 'past' : i === now ? 'now' : ''} aria-current={i === now ? 'step' : undefined}>{l}</li>)}</ol>}
+    <div className="head"><DateBlock t={t} open={!closed && t.stage !== 'awaiting'} big /><div className="stack"><div className="row"><span className="soft">{t.code}</span>{t.confidential && <span className="tag warn">Confidential</span>}{closed && <span className={`tag ${t.stage === 'won' ? 'good' : ''}`}>{END[t.stage]}</span>}{working && <span className="tag info" role="status">Updating…</span>}</div>
+      <h1>{t.title}</h1><p className="soft">{t.client ?? 'Client not stated'}. Closing: {fmtClosing(t)}</p></div></div>
+    {!closed && <ol className="stages" aria-label="Progress">{FLOW.map(([k, l], i) => <li key={k} className={i < now ? 'past' : i === now ? 'now' : ''} aria-current={i === now ? 'step' : undefined}><i aria-hidden="true">{i < now && <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2.600"><path d="M2 7.500l3.500 3.500L12 3.500" /></svg>}</i>{l}{i < now && <span className="sr"> (done)</span>}{i === now && <small>In progress</small>}</li>)}</ol>}
     <Fail text={err} />
     {t.sync_status === 'failed' && <div className="note bad row between"><span>The folder is not up to date. {d.jobError?.last_error} {d.jobError?.status === 'queued' ? 'The system will try again by itself.' : ''} No document was lost.</span>{can['tender.edit'] && <button disabled={busy} onClick={() => run({ action: 'retry_sync' })}>Try again now</button>}</div>}
     {conflicts.map((c: any) => <div key={c.id} className="note warn stack"><strong>{LABEL[c.field] ?? c.field}: two sources disagree</strong><span>Current value: {show(c, c.old_value)}</span><span>{c.filename ?? 'Excel register'}: {show(c, c.new_value)}</span>{c.quote && <blockquote>“{c.quote}”</blockquote>}{can['tender.edit'] && !closed && <div className="row"><button disabled={busy} onClick={() => run({ action: 'resolve_change', changeId: c.id, accept: false })}>Keep the current value</button><button disabled={busy} onClick={() => run({ action: 'resolve_change', changeId: c.id, accept: true })}>Use the new value</button></div>}</div>)}
     <div className="cols">
-      <div className="stack" style={{ gap: 20 }}>
+      <div className="stack" style={{ gap: 28 }}>
         <Next d={d} run={run} busy={busy} me={me} />
         <div className="tabs" role="tablist">{tabs.map((x) => { const k = x.split(' (')[0]; return <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{x}</button>; })}</div>
         {tab === 'Overview' && <Overview d={d} run={run} busy={busy} portfolios={portfolios} closed={closed} />}
@@ -105,7 +106,7 @@ function Next({ d, run, busy, me }: { d: any; run: Run; busy: boolean; me: any }
       body = d.outcome ? <dl>{[['Feedback', d.outcome.feedback], ['Reasons', d.outcome.reasons], ['Lessons learned', d.outcome.lessons]].filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl> : <p>{d.decisions.at(-1)?.comments}</p>;
       if (t.stage === 'won') body = <>{body}<p>The project handover is ready to download or send.</p></>;
   }
-  return <section className="card" style={{ borderColor: '#8fb9c2' }}><h2>{title}</h2>{body}</section>;
+  return <section className="card now"><h2>{title}</h2>{body}</section>;
 }
 
 function Overview({ d, run, busy, portfolios, closed }: { d: any; run: Run; busy: boolean; portfolios: string[]; closed: boolean }) {
@@ -116,9 +117,9 @@ function Overview({ d, run, busy, portfolios, closed }: { d: any; run: Run; busy
   const lists: [string, string][] = [['deliverables', 'Deliverables'], ['evaluation', 'Evaluation criteria'], ['qualifications', 'Qualifications and experience'], ['insurance', 'Insurance'], ['risks', 'Contract terms to watch']];
   return <>
     {a && <section className="card"><div className="row between"><h2>Assessment</h2><span className="small soft">Made by: {a.provider}</span></div>
-      <div className="row"><span className="score">{a.score ?? '–'}</span><span className={`tag ${recTone(a.recommendation)}`} style={{ fontSize: '1rem' }}>{a.recommendation}</span></div><p>{a.explanation}</p>
+      <div className="row"><span className="score">{a.score ?? '–'}</span><span className={`tag big ${recTone(a.recommendation)}`} >{a.recommendation}</span></div><p>{a.explanation}</p>
       {a.gaps.length > 0 && <div><h3>Gaps</h3><ul>{a.gaps.map((x: string, i: number) => <li key={i}>{x}</li>)}</ul></div>}{a.actions.length > 0 && <div><h3>What to do</h3><ul>{a.actions.map((x: string, i: number) => <li key={i}>{x}</li>)}</ul></div>}{a.risks.length > 0 && <div><h3>Risks</h3><ul>{a.risks.map((x: string, i: number) => <li key={i}>{x}</li>)}</ul></div>}
-      <details><summary>How the score is calculated</summary><div className="scroll" tabIndex={0}><table><thead><tr><th scope="col">Criterion</th><th scope="col">Score</th><th scope="col">Weight</th><th scope="col">Reason</th></tr></thead><tbody>{a.criteria.map((c: any) => <tr key={c.key}><td>{c.label}</td><td className="num">{c.score ?? 'Not judged'}</td><td className="num">{c.weight}</td><td>{c.reason}{c.evidence && <blockquote>{c.evidence}</blockquote>}</td></tr>)}</tbody></table></div></details>
+      <details><summary>How the score is calculated</summary><div className="scroll" tabIndex={0}><table><thead><tr><th scope="col">Criterion</th><th scope="col">Score</th><th scope="col">Weight</th><th scope="col">Reason</th></tr></thead><tbody>{a.criteria.map((c: any) => <tr key={c.key}><td>{c.label}</td><td className="num">{c.score ?? 'Not judged'}{c.score !== null && <span className="bar" aria-hidden="true"><span style={{ width: `${c.score}%` }} /></span>}</td><td className="num">{c.weight}</td><td>{c.reason}{c.evidence && <blockquote>{c.evidence}</blockquote>}</td></tr>)}</tbody></table></div></details>
       <p className="small soft">This is advice. A person makes the decision.</p></section>}
     <section className="card"><div className="row between"><h2>Details</h2>{editor && !edit && <button onClick={() => setEdit(true)}>Edit</button>}</div>
       {edit ? <form className="form" onSubmit={async (e) => { e.preventDefault(); const f = formData(e.currentTarget), orig: any = { closing: localIn(t.closing_at, t.timezone ?? 'UTC', t.closing_has_time), timezone: t.timezone ?? '' }; const ch = Object.fromEntries(Object.entries(f).filter(([k, v]) => v !== (orig[k] ?? t[k] ?? '')).map(([k, v]) => [k, v || null])); if (!Object.keys(ch).length || (await run({ action: 'edit', fields: ch }))) setEdit(false); }}>
@@ -142,7 +143,7 @@ function Requirements({ d, run, busy, closed }: { d: any; run: Run; busy: boolea
 
 function Side({ d, run, busy, closed }: { d: any; run: Run; busy: boolean; closed: boolean }) {
   const t = d.tender, can = d.permissions, who = d.users.find((u: any) => u.id === t.responsible_id), [withdraw, setWithdraw] = useState(false);
-  return <aside className="stack" style={{ gap: 20 }}>
+  return <aside className="stack" style={{ gap: 28 }}>
     <section className="card"><h2>Responsible person</h2>{can['tender.edit'] && !closed ? <select aria-label="Change the responsible person" value={t.responsible_id ?? ''} disabled={busy} onChange={(e) => run({ action: 'assign', userId: e.target.value || null })}><option value="">Nobody</option>{d.users.map((u: any) => <option key={u.id} value={u.id}>{u.name}</option>)}</select> : <p>{who?.name ?? 'Nobody yet'}</p>}</section>
     <section className="card"><h2>Folder</h2>{t.folder_path ? <p className="small" style={{ overflowWrap: 'anywhere' }}>{t.folder_path}</p> : <p className="soft">{t.folder_name ? 'Not created yet.' : 'Created during the preparation.'}</p>}{t.folder_name && <span className={`tag ${t.sync_status === 'synced' ? 'good' : t.sync_status === 'failed' ? 'bad' : 'warn'}`} style={{ justifySelf: 'start' }}>{{ synced: 'Up to date', failed: 'Failed', pending: 'Updating', none: 'Not started' }[t.sync_status as string]}</span>}<span className="small soft">Simulated SharePoint. Nothing is sent to Microsoft.</span></section>
     {d.decisions.length > 0 && <section className="card"><h2>Decisions</h2><ul className="list">{d.decisions.map((x: any) => <li key={x.id}><strong>{x.kind === 'formal' ? 'Formal' : 'Pursuit'}: {DEC[x.decision]}</strong><div className="small soft">{x.person}, {when(x.created_at)}</div>{x.comments && <div className="small">{x.comments}</div>}</li>)}</ul></section>}
