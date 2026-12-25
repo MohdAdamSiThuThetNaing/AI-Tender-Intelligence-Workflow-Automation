@@ -8,9 +8,38 @@ All companies, people and tenders in this repository are invented.
 
 ## Demo video
 
-[![Watch the demo video](https://img.youtube.com/vi/aXHemD9HDuY/hqdefault.jpg)](https://youtu.be/aXHemD9HDuY)
+[![Watch the demo video](https://img.youtube.com/vi/co7Tc-QuEWM/hqdefault.jpg)](https://youtu.be/co7Tc-QuEWM)
 
-[Watch the demo on YouTube](https://youtu.be/aXHemD9HDuY). It shows the 16 demonstration scenarios. The screen recording is automated and the voice is computer-generated.
+[Watch the demo on YouTube](https://youtu.be/co7Tc-QuEWM) (7 minutes). It covers all 16 demonstration scenarios.
+
+**Recorded with Google Gemini**
+
+| Time | Scenario | What it shows |
+|---|---|---|
+| [0:17](https://youtu.be/co7Tc-QuEWM?t=17) | 1. Register from a document | Gemini reads PDF, Word, email and ZIP files |
+| [0:30](https://youtu.be/co7Tc-QuEWM?t=30) | 4. Detect a duplicate | The same tender from another portal does not create a second record |
+| [0:38](https://youtu.be/co7Tc-QuEWM?t=38) | 3. Several opportunities | One email becomes five tenders |
+| [0:44](https://youtu.be/co7Tc-QuEWM?t=44) | AI assessment | Score, reasons, advice and source quotes |
+| [1:19](https://youtu.be/co7Tc-QuEWM?t=79) | 7. Pursue decision | The Portfolio Leader starts the preparation |
+| [1:32](https://youtu.be/co7Tc-QuEWM?t=92) | 8. Tender folder | Folders and files in the simulated library |
+| [1:43](https://youtu.be/co7Tc-QuEWM?t=103) | 9. Formal Go decision | The Executive decides, not the AI |
+| [1:57](https://youtu.be/co7Tc-QuEWM?t=117) | 12. Submission | Time, method, confirmation number and documents |
+| [2:22](https://youtu.be/co7Tc-QuEWM?t=142) | 16. AI assistant | Answers with sources, and says when it finds none |
+
+**Recorded with fixed rules, without AI**
+
+| Time | Scenario | What it shows |
+|---|---|---|
+| [2:44](https://youtu.be/co7Tc-QuEWM?t=164) | 2. Register before the documents arrive | Manual entry, completed later from a ZIP file |
+| [3:15](https://youtu.be/co7Tc-QuEWM?t=195) | 5. Addendum | A new closing date on the existing tender |
+| [3:36](https://youtu.be/co7Tc-QuEWM?t=216) | 6. Failed mandatory requirement | No-Go, whatever the score |
+| [4:10](https://youtu.be/co7Tc-QuEWM?t=250) | 10. Unauthorised approval | The server refuses with status 403 |
+| [4:36](https://youtu.be/co7Tc-QuEWM?t=276) | 11. Compliance matrix and handover | Requirements, checklist and proposal package |
+| [5:00](https://youtu.be/co7Tc-QuEWM?t=300) | 13. Won tender | Project handover to a simulated WorkflowMax |
+| [5:12](https://youtu.be/co7Tc-QuEWM?t=312) | 14. Lost tender | Reasons, lessons learned and archive |
+| [6:05](https://youtu.be/co7Tc-QuEWM?t=365) | 15. Failed synchronisation | Recovery without lost or repeated files |
+
+The voice is computer-generated, and waiting times are sped up.
 
 ## Who does what
 
@@ -106,7 +135,7 @@ The password for all of them is `DEMO_PASSWORD` in `.env.local`.
 5. Send the tender to review.
 6. Sign in as the Executive and choose **Go**.
 
-The [demo video](https://youtu.be/aXHemD9HDuY) and the [demonstration script](docs/DEMO.md) cover all 16 required scenarios.
+The [demo video](https://youtu.be/co7Tc-QuEWM) and the [demonstration script](docs/DEMO.md) cover all 16 required scenarios.
 
 ## How the advice is calculated
 
@@ -155,7 +184,7 @@ SharePoint, WorkflowMax and the proposal application are **simulated**, and the 
 
 | Document | Contents |
 |---|---|
-| [Demo video](https://youtu.be/aXHemD9HDuY) | The 16 scenarios on screen, with spoken explanation |
+| [Demo video](https://youtu.be/co7Tc-QuEWM) | The 16 scenarios on screen, with spoken explanation |
 | [Architecture](docs/ARCHITECTURE.md) | System diagram, database diagram, main decisions, failure handling, Microsoft Graph plan |
 | [API](docs/API.md) | Routes, actions, errors and handover packages |
 | [Demonstration script](docs/DEMO.md) | The 16 scenarios, step by step |
