@@ -19,6 +19,7 @@ Status codes: 400 invalid input, 401 not signed in, 403 role not allowed, 404 no
 | GET `/api/tenders/{id}` | One tender with everything that belongs to it | signed in |
 | POST `/api/tenders/{id}/actions` | Every change to a tender, see below | depends on the action |
 | GET `/api/tenders/{id}/compliance` | Compliance matrix as Excel | signed in |
+| GET `/api/tenders/{id}/folder` | Folders and files of the tender, read from the document library. 503 if the library cannot be reached | signed in |
 | GET `/api/documents/{id}` | Download a document | signed in |
 | GET `/api/register/export` | Register as Excel | signed in |
 | POST `/api/register/import` | Excel file in the form field `file` | `register.sync` |

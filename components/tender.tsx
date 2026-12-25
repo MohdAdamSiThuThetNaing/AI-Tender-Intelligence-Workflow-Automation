@@ -4,6 +4,7 @@ import { fmtClosing } from '@/lib/text';
 import { recTone } from '@/lib/tone';
 import { Chat } from './chat';
 import { DateBlock } from './date';
+import { Folder } from './folder';
 import { Upload } from './today';
 import { Fail, send } from './ui';
 
@@ -31,7 +32,7 @@ export function TenderView({ initial, portfolios, isAi, me }: { initial: any; po
   };
   const now = FLOW.findIndex(([k]) => k === t.stage), closed = t.stage in END;
   const reqs = d.requirements, docs = d.documents;
-  const tabs = ['Overview', `Requirements (${reqs.length})`, `Documents (${docs.length})`, 'Ask', 'History'];
+  const tabs = ['Overview', `Requirements (${reqs.length})`, `Documents (${docs.length})`, 'Folder', 'Ask', 'History'];
   const conflicts = d.changes.filter((c: any) => c.status === 'conflict');
   const show = (c: any, v: string | null) => (v === null ? 'empty' : c.field === 'closing' ? fmtClosing({ closing_at: v, closing_has_time: true, timezone: t.timezone }) : v);
 
@@ -51,10 +52,11 @@ export function TenderView({ initial, portfolios, isAi, me }: { initial: any; po
         {tab === 'Documents' && <section className="card">{can['tender.create'] && !closed && <Upload tenderId={t.id} text="Add documents or an addendum to this tender" onDone={() => { setWait(true); load(); }} />}
           {docs.length ? <ul className="list">{docs.map((x: any) => <li key={x.id} className="row between"><div className="stack" style={{ gap: 2 }}><a href={`/api/documents/${x.id}`}>{x.filename}</a><span className="small soft">{x.kind}, version {x.version}, {Math.max(1, Math.round(x.size / 1024))} KB</span>{x.parse_error && <span className="small">{x.parse_error}</span>}</div>{t.folder_name && <span className={`tag ${x.sp_status === 'synced' ? 'good' : 'warn'}`}>{x.sp_status === 'synced' ? 'In folder' : 'Not in folder yet'}</span>}</li>)}</ul> : <p className="soft">No documents yet.</p>}
           {can['tender.edit'] && !closed && <label className="check"><input type="checkbox" checked={t.documents_complete} disabled={busy} onChange={(e) => run({ action: 'documents_complete', value: e.target.checked })} />All tender documents have been received</label>}</section>}
+        {tab === 'Folder' && <Folder tenderId={t.id} stamp={`${t.folder_path}|${t.sync_status}|${docs.filter((x: any) => x.sp_status === 'synced').length}`} />}
         {tab === 'Ask' && <Chat tenderId={t.id} isAi={isAi} suggestions={['What are the biggest risks in this tender?', 'What mandatory documents are missing?', 'What has changed since the original tender was received?', `Why is the recommendation ${t.recommendation ?? 'what it is'}?`]} />}
         {tab === 'History' && <section className="card"><ul className="list">{d.audit.map((a: any) => <li key={a.id}><div className="row between"><strong>{a.action}</strong><span className="small soft">{a.actor}, {when(a.at)}</span></div>{Object.entries(a.detail).filter(([, v]) => v !== null && v !== undefined && String(v) !== '').map(([k, v]) => <div key={k} className="small soft" style={{ overflowWrap: 'anywhere' }}>{k}: {Array.isArray(v) ? v.join(', ') : typeof v === 'object' ? JSON.stringify(v) : String(v)}</div>)}</li>)}</ul></section>}
       </div>
-      <Side d={d} run={run} busy={busy} closed={closed} />
+      <Side d={d} run={run} busy={busy} closed={closed} openFolder={() => setTab('Folder')} />
     </div>
   </>;
 }
@@ -141,11 +143,11 @@ function Requirements({ d, run, busy, closed }: { d: any; run: Run; busy: boolea
         <label className="wide">Reason (needed when you change the status)<input name="reason" /></label><label className="wide">Our response in the proposal<textarea name="response" defaultValue={r.response ?? ''} /></label><div className="wide row"><button className="main" disabled={busy}>Save</button><button type="button" onClick={() => setOpen('')}>Cancel</button></div></form>)}</li>)}</ul></section>;
 }
 
-function Side({ d, run, busy, closed }: { d: any; run: Run; busy: boolean; closed: boolean }) {
+function Side({ d, run, busy, closed, openFolder }: { d: any; run: Run; busy: boolean; closed: boolean; openFolder: () => void }) {
   const t = d.tender, can = d.permissions, who = d.users.find((u: any) => u.id === t.responsible_id), [withdraw, setWithdraw] = useState(false);
   return <aside className="stack" style={{ gap: 28 }}>
     <section className="card"><h2>Responsible person</h2>{can['tender.edit'] && !closed ? <select aria-label="Change the responsible person" value={t.responsible_id ?? ''} disabled={busy} onChange={(e) => run({ action: 'assign', userId: e.target.value || null })}><option value="">Nobody</option>{d.users.map((u: any) => <option key={u.id} value={u.id}>{u.name}</option>)}</select> : <p>{who?.name ?? 'Nobody yet'}</p>}</section>
-    <section className="card"><h2>Folder</h2>{t.folder_path ? <p className="small" style={{ overflowWrap: 'anywhere' }}>{t.folder_path}</p> : <p className="soft">{t.folder_name ? 'Not created yet.' : 'Created during the preparation.'}</p>}{t.folder_name && <span className={`tag ${t.sync_status === 'synced' ? 'good' : t.sync_status === 'failed' ? 'bad' : 'warn'}`} style={{ justifySelf: 'start' }}>{{ synced: 'Up to date', failed: 'Failed', pending: 'Updating', none: 'Not started' }[t.sync_status as string]}</span>}<span className="small soft">Simulated SharePoint. Nothing is sent to Microsoft.</span></section>
+    <section className="card"><h2>Folder</h2>{t.folder_path ? <p className="small" style={{ overflowWrap: 'anywhere' }}>{t.folder_path}</p> : <p className="soft">{t.folder_name ? 'Not created yet.' : 'Created during the preparation.'}</p>}{t.folder_name && <span className={`tag ${t.sync_status === 'synced' ? 'good' : t.sync_status === 'failed' ? 'bad' : 'warn'}`} style={{ justifySelf: 'start' }}>{{ synced: 'Up to date', failed: 'Failed', pending: 'Updating', none: 'Not started' }[t.sync_status as string]}</span>}{t.folder_path && <button style={{ justifySelf: 'start' }} onClick={openFolder}>Open folder</button>}<span className="small soft">Simulated SharePoint. Nothing is sent to Microsoft.</span></section>
     {d.decisions.length > 0 && <section className="card"><h2>Decisions</h2><ul className="list">{d.decisions.map((x: any) => <li key={x.id}><strong>{x.kind === 'formal' ? 'Formal' : 'Pursuit'}: {DEC[x.decision]}</strong><div className="small soft">{x.person}, {when(x.created_at)}</div>{x.comments && <div className="small">{x.comments}</div>}</li>)}</ul></section>}
     {d.packages.map((p: any) => <section className="card" key={p.id}><h2>{p.kind === 'proposal' ? 'Proposal handover' : 'Project handover'}</h2>{p.kind === 'proposal' && <><h3>Internal deadlines</h3><ul className="list small">{p.content.internalDeadlines.map((x: any) => <li key={x.task}>{x.task}<div className="soft">{when(x.due)}</div></li>)}</ul><details><summary>Checklist ({p.content.checklist.length})</summary><ul>{p.content.checklist.map((x: string, i: number) => <li key={i} className="small">{x}</li>)}</ul></details></>}
       <a className="btn" style={{ justifySelf: 'start' }} download={`${t.code} ${p.kind} handover.json`} href={`data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(p.content, null, 2))}`}>Download package</a>

@@ -2,6 +2,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { act, drain, get, http, reset, tenderBy, upload } from './helpers';
+import * as folderRoute from '@/app/api/tenders/[id]/folder/route';
 import * as assistant from '@/app/api/assistant/route';
 import * as tenders from '@/app/api/tenders/route';
 import * as settings from '@/app/api/settings/route';
@@ -100,6 +101,13 @@ describe('demonstration scenarios', () => {
     await act('coordinator', water.id, { action: 'create_folder' });
     expect(files()).toEqual(before);
     expect(readdirSync(folder('Proposals/Go-No-Go'))).toHaveLength(1);
+    // The Folder tab shows the same folders and files, and links each file to its document.
+    const shown = (await http('reviewer', folderRoute.GET, { id: water.id })).data;
+    expect(shown.items.map((x: any) => x.name)).toEqual(['Addenda', 'Approvals', 'Assessment', 'Original Documents']);
+    const originals = shown.items.at(-1).children;
+    expect(originals.map((x: any) => x.name)).toEqual(before);
+    expect(originals.every((x: any) => x.documentId)).toBe(true);
+    expect((await http(null, folderRoute.GET, { id: water.id })).status).toBe(401);
   });
 
   it('10. blocks people without approval rights, also when they call the API directly', async () => {
