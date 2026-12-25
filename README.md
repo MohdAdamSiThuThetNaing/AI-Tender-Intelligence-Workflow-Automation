@@ -6,6 +6,12 @@ A web application that takes a tender from the first email to the final result. 
 
 All companies, people and tenders in this repository are invented.
 
+## Demo video
+
+[![Watch the demo video](https://img.youtube.com/vi/aXHemD9HDuY/hqdefault.jpg)](https://youtu.be/aXHemD9HDuY)
+
+[Watch the demo on YouTube](https://youtu.be/aXHemD9HDuY). It shows the 16 demonstration scenarios. The screen recording is automated and the voice is computer-generated.
+
 ## Who does what
 
 | | Work |
@@ -39,7 +45,7 @@ A tender can also be withdrawn from any open stage.
 - **Email classification:** new tenders, digests, addenda, deadline extensions, correspondence, Go / No-Go messages, outcomes and general email. An addendum updates the existing tender.
 - **Assessment:** 11 weighted criteria with reasons. A failed mandatory requirement always gives No-Go, whatever the score.
 - **Approvals:** six roles, configurable permissions, decision comments and an append-only audit log. The server checks every request.
-- **Documents:** folders with configurable names and paths, versions, automatic retries and safe repeats, in a simulated SharePoint library.
+- **Documents:** folders with configurable names and paths, versions, automatic retries and safe repeats, in a simulated SharePoint library. The **Folder** tab shows the real folders and files of a tender.
 - **Register:** search, filter, sort, Excel export, and Excel import with conflict handling.
 - **Proposal and project handover:** compliance matrix, checklist, internal deadlines and structured packages.
 - **Assistant:** answers questions about one tender or the whole register, shows its sources and respects permissions.
@@ -96,10 +102,11 @@ The password for all of them is `DEMO_PASSWORD` in `.env.local`.
 1. Sign in as the Coordinator and add `samples/01 Water master plan tender.pdf`.
 2. Open the tender. Select **Source** beside a value to see the quote and page.
 3. Sign in as the Leader and choose **Pursue**.
-4. As the Coordinator, choose a responsible person, create the folder and send the tender to review.
-5. Sign in as the Executive and choose **Go**.
+4. As the Coordinator, choose a responsible person and create the folder. Select **Open folder** to see its content.
+5. Send the tender to review.
+6. Sign in as the Executive and choose **Go**.
 
-The [demonstration script](docs/DEMO.md) covers all 16 required scenarios.
+The [demo video](https://youtu.be/aXHemD9HDuY) and the [demonstration script](docs/DEMO.md) cover all 16 required scenarios.
 
 ## How the advice is calculated
 
@@ -148,6 +155,7 @@ SharePoint, WorkflowMax and the proposal application are **simulated**, and the 
 
 | Document | Contents |
 |---|---|
+| [Demo video](https://youtu.be/aXHemD9HDuY) | The 16 scenarios on screen, with spoken explanation |
 | [Architecture](docs/ARCHITECTURE.md) | System diagram, database diagram, main decisions, failure handling, Microsoft Graph plan |
 | [API](docs/API.md) | Routes, actions, errors and handover packages |
 | [Demonstration script](docs/DEMO.md) | The 16 scenarios, step by step |
