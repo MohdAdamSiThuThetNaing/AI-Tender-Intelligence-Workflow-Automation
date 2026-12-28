@@ -1,4 +1,4 @@
-import { ai } from './ai';
+import { agentAi, track } from './agents/run';
 import type { Judgement } from './ai/types';
 import { audit } from './audit';
 import { one, q, tx, type Row } from './db';
@@ -49,12 +49,15 @@ export function score(j: Judgement, t: Row, reqs: Req[], s: Settings) {
   return { score: total, recommendation, criteria, explanation: why.join(' ') };
 }
 
+/** One run of the Go / No-Go Analyst: the model judges, this code checks the requirements and works out the score and the advice. */
 export async function assessTender(id: string) {
   const s = await getSettings();
   const t = await one('select * from tenders where id = $1', [id]);
   if (!t) return;
   const reqs = await q('select id, text, mandatory, status, decided_by, rationale from requirements where tender_id = $1 order by mandatory desc, created_at', [id]);
-  const provider = ai();
+  const provider = agentAi('analyst', s);
+  return track('analyst', { label: `${t.code} ${t.title}`, tenderIds: [id] }, async (note) => {
+  note({ summary: '', provider: provider.name });
   const facts = { title: t.title, client: t.client, location: t.location, project_type: t.project_type, scope: t.scope, closing: t.closing_at, lists: t.lists };
   const j = await provider.judge({ tender: facts, requirements: reqs.map(({ id, text, mandatory }) => ({ id, text, mandatory })), profile: s.profile });
   const verdict = new Map(j.requirements.map((r) => [r.id, r]));
@@ -73,6 +76,8 @@ export async function assessTender(id: string) {
     await q(`insert into assessments (tender_id, score, recommendation, explanation, criteria, risks, gaps, missing, actions, provider) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
       [id, r.score, r.recommendation, [j.summary, r.explanation].filter(Boolean).join(' '), JSON.stringify(r.criteria), JSON.stringify(j.risks), JSON.stringify(gaps), JSON.stringify(missing), JSON.stringify(actions), provider.name], db);
     await q(`update tenders set score = $2, recommendation = $3, stage = case when stage = 'identified' then 'pursuit' else stage end, version = version + 1, updated_at = now() where id = $1`, [id, r.score, r.recommendation], db);
+    note({ summary: `${r.recommendation}${r.score === null ? '' : `, score ${r.score}`}` });
     await audit(db, null, 'Assessment completed', { tenderId: id, detail: { score: r.score, recommendation: r.recommendation, provider: provider.name } });
+  });
   });
 }

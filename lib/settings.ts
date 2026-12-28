@@ -32,7 +32,9 @@ export const CRITERIA = {
 export type Criterion = keyof typeof CRITERIA;
 const criterionKeys = Object.keys(CRITERIA) as [Criterion, ...Criterion[]];
 
+const agent = z.object({ enabled: z.boolean(), model: z.string().trim().max(80).regex(/^([a-zA-Z0-9][a-zA-Z0-9.\-]*)?$/, 'Write only the model name.') });
 export const SCHEMAS = {
+  agents: z.object({ watcher: agent, analyst: agent, assistant: agent }),
   permissions: z.object(Object.fromEntries(Object.keys(PERMISSIONS).map((k) => [k, roleList])) as Record<Permission, typeof roleList>),
   scoring: z.object({
     weights: z.object(Object.fromEntries(criterionKeys.map((k) => [k, z.number().min(0).max(100)])) as Record<Criterion, z.ZodNumber>),
@@ -56,6 +58,7 @@ export type SettingKey = keyof typeof SCHEMAS;
 export type Settings = { [K in SettingKey]: z.infer<(typeof SCHEMAS)[K]> };
 
 export const DEFAULTS: Settings = {
+  agents: { watcher: { enabled: true, model: '' }, analyst: { enabled: true, model: '' }, assistant: { enabled: true, model: '' } },
   permissions: {
     'tender.create': ['administrator', 'portfolio_leader', 'tender_coordinator'],
     'tender.edit': ['tender_coordinator'],

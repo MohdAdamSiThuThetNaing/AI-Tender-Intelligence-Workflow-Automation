@@ -1,9 +1,10 @@
-import { ai } from './ai';
-import { CATEGORIES, FIELDS, LISTS, type Analysis, type Field, type Opportunity } from './ai/types';
+import { agentAi, track } from './agents/run';
+import { CATEGORIES, FIELDS, LISTS, type AiProvider, type Analysis, type Field, type Opportunity } from './ai/types';
 import { audit } from './audit';
 import { one, q, tx, type Db, type Row } from './db';
 import { saveDocument } from './documents';
 import { enqueue } from './jobs';
+import { isAiError } from './label';
 import { findMatch } from './match';
 import { ext, locate, parseEmail, parseFile, unzip, type InFile, type Parsed } from './parse';
 import { getSettings, type Settings } from './settings';
@@ -14,16 +15,16 @@ type Checked = { value: string; quote: string; page: number | null; filename: st
 type Outcome = { tenderId?: string; code?: string; outcome: string; note: string };
 
 /** Opens emails and ZIP files and reads every file inside. */
-async function open(f: InFile, depth = 0): Promise<Doc[]> {
+async function open(f: InFile, reader: AiProvider, depth = 0): Promise<Doc[]> {
   const e = ext(f.filename);
-  if (e === 'zip' && depth < 2) return (await Promise.all((await unzip(f.content)).map((x) => open(x, depth + 1)))).flat();
+  if (e === 'zip' && depth < 2) return (await Promise.all((await unzip(f.content)).map((x) => open(x, reader, depth + 1)))).flat();
   if (e === 'eml') {
     const m = await parseEmail(f.content);
-    const inner = depth < 2 ? (await Promise.all(m.attachments.map((a) => open(a, depth + 1).catch((err) => [{ ...a, parsed: { status: 'corrupt', text: '', error: err.message } as Parsed }])))).flat() : [];
+    const inner = depth < 2 ? (await Promise.all(m.attachments.map((a) => open(a, reader, depth + 1).catch((err) => [{ ...a, parsed: { status: 'corrupt', text: '', error: err.message } as Parsed }])))).flat() : [];
     return [{ ...f, parsed: { status: 'ok', text: m.text } }, ...inner];
   }
   let parsed = await parseFile(f);
-  if (parsed.status === 'needs_ocr' && ai().ocr) parsed = { status: 'ok', text: await ai().ocr!(f.content) };
+  if (parsed.status === 'needs_ocr' && reader.ocr) parsed = { status: 'ok', text: await reader.ocr(f.content) };
   return [{ ...f, parsed }];
 }
 
@@ -150,15 +151,20 @@ async function route(db: Db, a: Analysis, o: Opportunity, docs: Doc[], intake: R
   return { tenderId: t.id, code: t.code, outcome: 'created', note: `Registered as ${t.code}.` };
 }
 
+/** One run of the Tender Watcher: read a file or email, check every quote, and register or update tenders. */
 export async function processIntake(id: string) {
   const intake = await one(`update intakes set status = 'processing', error = null, updated_at = now() where id = $1 and status in ('queued','processing') returning *`, [id]);
   if (!intake) return;
   const file = (await one('select filename, content from documents where id = $1', [intake.document_id]))!;
-  const review = (error: string) => q(`update intakes set status = 'needs_review', error = $2, updated_at = now() where id = $1`, [id, error]);
+  return track('watcher', { label: intake.filename, userId: intake.created_by, tenderIds: intake.target_tender_id ? [intake.target_tender_id] : [] }, async (note) => {
+  const s = await getSettings();
+  const provider = agentAi('watcher', s);
+  note({ summary: '', provider: provider.name });
+  const review = (error: string) => { note({ summary: error }); return q(`update intakes set status = 'needs_review', error = $2, updated_at = now() where id = $1`, [id, error]); };
 
   let docs: Doc[];
-  try { docs = await open(file as InFile); } catch (e: any) {
-    if (/Gemini/.test(e.message)) throw e; // temporary: the job is retried
+  try { docs = await open(file as InFile, provider); } catch (e: any) {
+    if (isAiError(e)) throw e; // temporary: the job is retried
     return review(e.message);              // a damaged or locked file will not improve by retrying
   }
   const readable = docs.filter((d) => d.parsed.status === 'ok');
@@ -170,8 +176,6 @@ export async function processIntake(id: string) {
     return review(docs[0]?.parsed.error ?? 'No readable files were found.');
   }
 
-  const s = await getSettings();
-  const provider = ai();
   const text = readable.map((d) => (docs.length > 1 ? `File: ${d.filename}\n` : '') + d.parsed.text).join('\n\n');
   const a = await provider.analyse({ text, filename: file.filename, portfolios: s.profile.portfolios });
 
@@ -189,14 +193,17 @@ export async function processIntake(id: string) {
     const locked = docs.filter((d) => d.parsed.status !== 'ok').map((d) => `${d.filename}: ${d.parsed.error}`);
     await q(`update intakes set status = $2, category = $3, confidence = $4, reason = $5, provider = $6, result = $7, error = $8, updated_at = now() where id = $1`,
       [id, status, a.category, a.confidence, a.reason, provider.name, JSON.stringify(out), locked.join(' ') || null], db);
+    note({ summary: [CATEGORIES[a.category] + '.', ...out.map((x) => x.note)].join(' '), tenderIds: [...new Set(out.flatMap((x) => (x.tenderId ? [x.tenderId] : [])))] });
+  });
   });
 }
 
-export async function createIntake(f: InFile, userId: string, targetTenderId?: string) {
-  return tx(async (db) => {
+export async function createIntake(f: InFile, userId: string | null, targetTenderId?: string, inside?: Db) {
+  const run = async (db: Db) => {
     const d = await saveDocument(db, { tenderId: null, filename: f.filename, content: f.content, userId });
     const i = (await one('insert into intakes (document_id, filename, target_tender_id, created_by) values ($1,$2,$3,$4) returning id', [d.id, f.filename, targetTenderId ?? null, userId], db))!;
     await enqueue(db, 'intake', i.id);
     return i.id as string;
-  });
+  };
+  return inside ? run(inside) : tx(run);
 }

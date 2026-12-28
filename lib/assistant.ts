@@ -1,4 +1,6 @@
-import { ai } from './ai';
+import { agentAi, isPaused, track } from './agents/run';
+import { conflict } from './errors';
+import { getSettings } from './settings';
 import type { Source } from './ai/types';
 import { visibility, type User } from './auth';
 import { q, type Row } from './db';
@@ -39,15 +41,23 @@ async function gather(user: User, question: string, tenderId?: string) {
   return { sources: src.map((s, i) => ({ ...s, id: `S${i + 1}` })), all: tenderId ? focus : all, focus, hits: hits.length };
 }
 
+/** One run of the Tender Assistant. The question itself is not written to the run list. */
 export async function ask(user: User, question: string, history: { role: string; text: string }[], tenderId?: string) {
-  const { sources, all, focus } = await gather(user, question, tenderId);
-  const p = ai();
-  if (p.answer) {
-    const r = await p.answer({ question, history, sources, today: new Date().toISOString().slice(0, 10) });
-    const used = sources.filter((s) => r.sources.includes(s.id)); // ids that do not exist are dropped
-    return { answer: r.answer, sources: used, provider: p.name, unsupported: !used.length };
-  }
-  return { ...lookup(question, sources, all, focus), provider: p.name };
+  if (await isPaused('assistant')) throw conflict('The Tender Assistant is paused. An administrator can turn it on under Agents.');
+  return track('assistant', { label: tenderId ? 'A question about one tender' : 'A question about the register', userId: user.id, tenderIds: tenderId ? [tenderId] : [] }, async (note) => {
+    const { sources, all, focus } = await gather(user, question, tenderId);
+    const p = agentAi('assistant', await getSettings());
+    note({ summary: '', provider: p.name });
+    let out;
+    if (p.answer) {
+      const r = await p.answer({ question, history, sources, today: new Date().toISOString().slice(0, 10) });
+      const used = sources.filter((s) => r.sources.includes(s.id)); // ids that do not exist are dropped
+      out = { answer: r.answer, sources: used, provider: p.name, unsupported: !used.length };
+    } else out = { ...lookup(question, sources, all, focus), provider: p.name };
+    const n = out.sources.length;
+    note({ summary: n ? `Answered with ${n} source${n === 1 ? '' : 's'}.` : 'No supporting source found.' });
+    return out;
+  });
 }
 
 /** Without a Gemini key: a few fixed kinds of question, answered straight from the database. */
@@ -69,5 +79,5 @@ function lookup(question: string, sources: Source[], all: Row[], focus: Row[]) {
     if (/missing|mandatory|require/.test(low)) return pick(/requirements$|assessment$/, 'No requirements are known yet.');
   }
   const docs = sources.filter((s) => s.documentId && !/ change/.test(s.label)).slice(0, 3);
-  return { answer: docs.length ? 'These passages are the closest match in the documents.' : 'I could not find this. Add a Gemini key to ask free questions, or open a tender and ask there.', sources: docs, unsupported: !docs.length };
+  return { answer: docs.length ? 'These passages are the closest match in the documents.' : 'I could not find this. Open a tender and ask there, or use other words.', sources: docs, unsupported: !docs.length };
 }

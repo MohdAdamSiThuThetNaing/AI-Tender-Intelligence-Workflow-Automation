@@ -1,3 +1,4 @@
+import { isPaused, pausedJobs } from './agents/run';
 import { can, type User } from './auth';
 import { q, one } from './db';
 import { PERMISSIONS, type Permission } from './settings';
@@ -5,7 +6,7 @@ import { loadTender } from './workflow';
 
 export async function tenderDetail(user: User, id: string) {
   const t = await loadTender(user, id);
-  const p = [t.id];
+  const p = [t.id], paused = await pausedJobs();
   const [documents, requirements, assessments, decisions, changes, packages, audit, users, submission, outcome, pending, failedJob] = await Promise.all([
     q('select d.id, filename, kind, version, size, parse_status, parse_error, sp_path, sp_status, d.created_at from documents d where tender_id = $1 order by d.created_at, version', p),
     q('select r.*, u.name as owner, d.filename, b.name as decided_by_name from requirements r left join users u on u.id = r.owner_id left join documents d on d.id = r.document_id left join users b on b.id = r.decided_by where r.tender_id = $1 order by mandatory desc, r.created_at', p),
@@ -17,9 +18,9 @@ export async function tenderDetail(user: User, id: string) {
     q('select id, name, role from users order by name'),
     one('select s.*, u.name as person from submissions s join users u on u.id = s.user_id where tender_id = $1', p),
     one('select o.*, u.name as person from outcomes o join users u on u.id = o.user_id where tender_id = $1', p),
-    one(`select count(*)::int as n from jobs where status in ('queued','running') and attempts < 2 and (payload->>'id' = $1::text or payload->>'id' in (select id::text from intakes where target_tender_id = $1::uuid))`, p),
+    one(`select count(*)::int as n from jobs where status in ('queued','running') and type <> all($2::text[]) and attempts < 2 and (payload->>'id' = $1::text or payload->>'id' in (select id::text from intakes where target_tender_id = $1::uuid))`, [t.id, paused]),
     one(`select last_error, status from jobs where payload->>'id' = $1::text and last_error is not null and status in ('queued','failed') order by id desc limit 1`, p),
   ]);
   const permissions = Object.fromEntries(await Promise.all(Object.keys(PERMISSIONS).map(async (k) => [k, await can(user, k as Permission)]))) as Record<Permission, boolean>;
-  return { tender: t, documents, requirements, assessment: assessments[0] ?? null, decisions, changes, packages, audit, users, submission: submission ?? null, outcome: outcome ?? null, busy: pending!.n > 0, jobError: failedJob ?? null, permissions };
+  return { tender: t, documents, requirements, assessment: assessments[0] ?? null, decisions, changes, packages, audit, users, submission: submission ?? null, outcome: outcome ?? null, busy: pending!.n > 0, jobError: failedJob ?? null, analystPaused: await isPaused('analyst'), permissions };
 }

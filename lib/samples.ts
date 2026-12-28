@@ -8,7 +8,7 @@ export function buildDates(now = new Date()) {
   const day = (n: number) => { const d = new Date(now.getTime() + n * 86_400_000); return `${d.getUTCDate()} ${M[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
   return { today: day(0), close: day(27), extended: day(37), soon: day(5), later: day(45) };
 }
-const tender = (o: { title: string; ref: string; client: string; close: string; today: string; location: string; type: string; scope: string; deliverables: string[]; must: string[]; optional?: string[]; evaluation: string[]; insurance?: string[]; risks?: string[]; submit: string }) => [
+export const tenderText = (o: { title: string; ref: string; client: string; close: string; today: string; location: string; type: string; scope: string; deliverables: string[]; must: string[]; optional?: string[]; evaluation: string[]; insurance?: string[]; risks?: string[]; submit: string }) => [
   'REQUEST FOR TENDER', '', `Tender title: ${o.title}`, `Reference number: ${o.ref}`, `Client: ${o.client}`, `Issue date: ${o.today}`, `Closing date: ${o.close} at 2:00 pm AEST`, `Location: ${o.location}`, `Project type: ${o.type}`, '',
   `Scope: ${o.scope}`, '', 'Deliverables', ...o.deliverables.map((x) => `- ${x}`), '', 'Mandatory requirements', ...o.must.map((x) => `- ${x}`), '',
   ...(o.optional ? ['Desirable', ...o.optional.map((x) => `- ${x}`), ''] : []), 'Evaluation criteria', ...o.evaluation.map((x) => `- ${x}`), '',
@@ -26,12 +26,12 @@ async function pdf(lines: string[]) {
   return Buffer.from(await doc.save());
 }
 const docx = (lines: string[]) => Packer.toBuffer(new Document({ sections: [{ children: lines.map((l) => new Paragraph(l)) }] }));
-const eml = (subject: string, body: string[], from = 'tenders@example.test') =>
-  Buffer.from([`From: Tender Notices <${from}>`, 'To: inbox@example.test', `Subject: ${subject}`, `Date: ${new Date().toUTCString()}`, 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=utf-8', '', ...body].join('\r\n'));
+export const eml = (subject: string, body: string[], from = 'tenders@example.test') =>
+  Buffer.from([`From: ${from.includes('<') ? from : `Tender Notices <${from}>`}`, 'To: inbox@example.test', `Subject: ${subject}`, `Date: ${new Date().toUTCString()}`, 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=utf-8', '', ...body].join('\r\n'));
 
 export async function buildSamples(now = new Date()) {
   const d = buildDates(now);
-  const water = tender({
+  const water = tenderText({
     title: 'Riverbend Water Master Plan Update', ref: 'RSC-2027-014', client: 'Riverbend Shire Council', close: d.close, today: d.today, location: 'Riverbend, Queensland', type: 'Water planning consultancy',
     scope: 'Prepare a water master plan for the Riverbend water supply network, including demand forecasts, network modelling and a 20 year investment program.',
     deliverables: ['Demand forecast report', 'Network model and options report', 'Final water master plan'],
@@ -40,12 +40,12 @@ export async function buildSamples(now = new Date()) {
     insurance: ['Public liability insurance of at least $20 million', 'Professional indemnity insurance of at least $10 million'], risks: ['Liquidated damages of $1,500 per day apply to late deliverables.'],
     submit: 'Upload one PDF to the council e-tendering portal before the closing time.',
   });
-  const depot = tender({
+  const depot = tenderText({
     title: 'Harbour Depot Construction', ref: 'HPA-88120', client: 'Harbour Point Authority', close: d.later, today: d.today, location: 'Harbour Point, New South Wales', type: 'Construction',
     scope: 'Build a new maintenance depot, including earthworks, drainage and a workshop building.', deliverables: ['Completed depot building'],
     must: ['Tenderers must hold a current builder licence for construction work.', 'Tenderers must hold public liability insurance of at least $20 million.'], evaluation: ['Price 60%', 'Program 40%'], submit: 'Email the tender to tenders@harbour.example.',
   });
-  const storm = tender({
+  const storm = tenderText({
     title: 'Coastal Stormwater Asset Management Plan', ref: 'CC-T-551', client: 'Coastal Council', close: d.close, today: d.today, location: 'Coastal, Queensland', type: 'Water asset management',
     scope: 'Prepare a stormwater asset management plan with condition assessment and renewal forecasts.', deliverables: ['Condition assessment report', 'Stormwater asset management plan'],
     must: ['Tenderers must hold ISO 9001 quality management certification.'], evaluation: ['Methodology 50%', 'Price 50%'], submit: 'Upload through the council portal.',
