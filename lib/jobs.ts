@@ -1,3 +1,4 @@
+import { pausedJobs } from './agents/run';
 import { one, q, type Db } from './db';
 
 export type JobType = 'intake' | 'assess' | 'sync' | 'handover';
@@ -18,9 +19,10 @@ async function handler(type: JobType, id: string) {
 
 /** Takes one job at a time. SKIP LOCKED lets several workers run without taking the same job. */
 async function next() {
+  const paused = await pausedJobs();
   return one(`update jobs set status = 'running', attempts = attempts + 1, locked_at = now() where id = (
-    select id from jobs where (status = 'queued' and run_at <= now()) or (status = 'running' and locked_at < now() - interval '10 minutes')
-    order by run_at, id for update skip locked limit 1) returning *`);
+    select id from jobs where type <> all($1::text[]) and ((status = 'queued' and run_at <= now()) or (status = 'running' and locked_at < now() - interval '10 minutes'))
+    order by run_at, id for update skip locked limit 1) returning *`, [paused]);
 }
 
 export async function runJobs(max = 100) {
@@ -46,10 +48,16 @@ export async function runJobs(max = 100) {
   return n;
 }
 
-const g = globalThis as typeof globalThis & { __worker?: NodeJS.Timeout; __busy?: boolean };
+const g = globalThis as typeof globalThis & { __worker?: NodeJS.Timeout; __busy?: boolean; __watcher?: NodeJS.Timeout; __mail?: boolean };
 export function kick() {
   if (process.env.JOBS === 'manual' || g.__busy) return;
   g.__busy = true;
   runJobs().catch((e) => console.error('[jobs]', e.message)).finally(() => { g.__busy = false; });
 }
-export function startWorker() { if (!g.__worker) g.__worker = setInterval(kick, 2000); }
+/** The tender watcher. It asks every 3 seconds whether it is time to check the mailbox, and then reads what it found. */
+export function watchMail() {
+  if (process.env.JOBS === 'manual' || g.__mail) return;
+  g.__mail = true;
+  import('./mail/watch').then((m) => m.checkMail()).then((n) => { if (n) kick(); }).catch((e) => console.error('[mail]', e.message)).finally(() => { g.__mail = false; });
+}
+export function startWorker() { if (!g.__worker) g.__worker = setInterval(kick, 2000); if (!g.__watcher) g.__watcher = setInterval(watchMail, 3000); }
