@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { DateBlock } from '@/components/date';
 import { AddTender, Inbox } from '@/components/today';
+import { PagedList } from '@/components/pager';
 import { AskBar, Hello } from '@/components/home';
 import { Ribbon } from '@/components/ribbon';
 import { can, visibility } from '@/lib/auth';
@@ -18,6 +19,8 @@ const Item = ({ t }: { t: Row }) => <li className="item" data-tid={t.id}><DateBl
 const FLOW: Stage[] = ['identified', 'pursuit', 'administration', 'go_no_go', 'proposal', 'submission', 'awaiting'];
 const Trip = ({ stage }: { stage: Stage }) => { const n = FLOW.indexOf(stage); return <div className="trip">{FLOW.map((s, i) => <i key={s} aria-hidden="true" className={i < n ? 'past' : i === n ? 'now' : ''} />)}<span>{STAGES[stage]}</span></div>; };
 
+const row = (t: Row) => ({ key: t.id, flag: t.days !== null && t.days < 7 && t.stage !== 'awaiting', label: t.closing_at ? new Intl.DateTimeFormat('en-AU', { timeZone: t.timezone || 'UTC', day: 'numeric', month: 'short' }).format(t.closing_at) : 'no date', node: <Item key={t.id} t={t} /> });
+
 export default async function Page() {
   const u = await requireUser();
   const add = await can(u, 'tender.create');
@@ -31,17 +34,17 @@ export default async function Page() {
   const tenders = add ? await q(`select t.id, t.code, t.title from tenders t where ${v.sql} order by created_at desc limit 300`, [v.param]) : [];
   const files = inbox.filter((i) => ['needs_review', 'failed'].includes(i.status)).length;
   const count = [mine.length && `${mine.length} tender${mine.length === 1 ? '' : 's'}`, files && `${files} file${files === 1 ? '' : 's'}`].filter(Boolean).join(' and ');
-  const pins = [...mine, ...others].filter((t) => t.days !== null && t.days >= 0 && t.stage !== 'awaiting').sort((a, b) => a.days - b.days)
+  const pins = [...mine, ...others].filter((t) => t.days !== null && t.days >= 0 && t.days <= 60 && t.stage !== 'awaiting').sort((a, b) => a.days - b.days)
     .map((t) => ({ id: t.id, title: t.title, mine: t.mine, days: t.days, date: new Intl.DateTimeFormat('en-AU', { timeZone: t.timezone || 'UTC', day: 'numeric', month: 'short' }).format(t.closing_at) }));
   const span = Math.max(28, ...pins.map((p) => p.days)), ticks = Array.from({ length: Math.floor(span / 7) }, (_, i) => (i + 1) * 7).filter((d) => d < span);
   return <>
     <Hello name={u.name.split(' ')[0]} text={count ? `${count} need${mine.length + files === 1 ? 's' : ''} you today.` : 'You are up to date.'} />
     <AskBar />
-    {pins.length > 0 && <Ribbon pins={pins} ticks={ticks} span={span} />}
+    {pins.length > 0 && <Ribbon later={[...mine, ...others].filter((t) => t.days > 60 && t.stage !== 'awaiting').length} pins={pins} ticks={ticks} span={span} />}
     <div className="cols">
       <div className="stack" style={{ gap: 20 }}>
-        {mine.length > 0 && <section className="card turn"><h2>Needs you</h2><ul className="list">{mine.map((t) => <Item key={t.id} t={t} />)}</ul></section>}
-        {others.length > 0 && <section className="card"><h2>With other people</h2><ul className="list">{others.map((t) => <Item key={t.id} t={t} />)}</ul></section>}
+        {mine.length > 0 && <section className="card turn"><h2>Needs you</h2><PagedList size={6} noun="tenders that need you" rows={mine.map(row)} /></section>}
+        {others.length > 0 && <section className="card"><h2>With other people</h2><PagedList size={6} noun="tenders with other people" rows={others.map(row)} /></section>}
         {!mine.length && !others.length && <section className="card"><p>There are no open tenders. {add ? 'Add a tender document or email to start.' : 'New tenders will appear here.'}</p></section>}
       </div>
       <div className="stack" style={{ gap: 20 }}>

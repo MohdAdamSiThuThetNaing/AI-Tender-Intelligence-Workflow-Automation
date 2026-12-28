@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AGENTS, AGENT_IDS, type AgentId } from '@/lib/agents/registry';
 import { plain } from '@/lib/label';
 import { Chat } from './chat';
+import { usePages } from './pager';
 import { Upload } from './today';
 import { Fail, send } from './ui';
 
@@ -22,6 +23,7 @@ export function AgentsView({ initial, tenders }: { initial: any; tenders: { id: 
     <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.700" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d={ICON[x]} /></svg>
     <span><strong>{AGENTS[x].name}</strong><span className="small">{AGENTS[x].short}</span><span className="pulse"><i aria-hidden="true" />{text}</span></span></button>; };
   const runs = d.runs.filter((r: any) => all || r.agent === id), a = get(id);
+  const { shown, pager } = usePages(runs as any[], { size: 10, noun: 'runs', label: (r) => time(r.started_at), reset: all ? 'all' : id });
 
   return <>
     <div className="stack"><h1>Agents</h1><p className="lede">Three agents do the reading, comparing and answering. People make every decision.</p></div>
@@ -31,7 +33,7 @@ export function AgentsView({ initial, tenders }: { initial: any; tenders: { id: 
     </section>
     <Agent key={id} a={a} can={d.can} tenders={tenders} reload={load} />
     <section className="card"><div className="row between"><h2>What the agents did</h2><div className="tabs" role="group" aria-label="Show"><button aria-pressed={all} onClick={() => setAll(true)}>All agents</button><button aria-pressed={!all} onClick={() => setAll(false)}>{AGENTS[id].name}</button></div></div>
-      {runs.length ? <div className="scroll" tabIndex={0} aria-label="Agent work"><table><thead><tr>{['Started', 'Agent', 'Work', 'Result', 'Time', 'Worked with'].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead><tbody>{runs.map((r: any) => <tr key={r.id}><td className="num" suppressHydrationWarning>{time(r.started_at)}</td><td className="num">{AGENTS[r.agent as AgentId].name}</td>
+      {pager}{runs.length ? <div className="scroll" tabIndex={0} aria-label="Agent work"><table><thead><tr>{['Started', 'Agent', 'Work', 'Result', 'Time', 'Worked with'].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead><tbody>{shown.map((r: any) => <tr key={r.id}><td className="num" suppressHydrationWarning>{time(r.started_at)}</td><td className="num">{AGENTS[r.agent as AgentId].name}</td>
         <td style={{ minWidth: 200, overflowWrap: 'anywhere' }}>{r.label}{r.person && r.agent === 'assistant' && <div className="small soft">Asked by {r.person}</div>}</td>
         <td style={{ minWidth: 230 }}>{r.status === 'running' ? <span className="tag info"><span className="spin" aria-hidden="true" />Working…</span> : r.status === 'failed' ? <><span className="tag bad">Failed</span> {plain(r.error) || 'The work was interrupted.'}</> : r.summary}{r.tenders.length > 0 && <div className="row small" style={{ gap: 10 }}>{r.tenders.map((t: any) => <Link key={t.id} href={`/tenders/${t.id}`}>{t.code}</Link>)}</div>}</td>
         <td className="num">{r.finished_at ? secs((+new Date(r.finished_at) - +new Date(r.started_at)) / 1000) : '–'}</td><td>{plain(r.provider) || '–'}{r.tokens_in + r.tokens_out > 0 && <div className="small soft">{(r.tokens_in + r.tokens_out).toLocaleString('en-AU')} tokens</div>}</td></tr>)}</tbody></table></div>

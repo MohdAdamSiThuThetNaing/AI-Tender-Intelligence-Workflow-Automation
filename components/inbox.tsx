@@ -5,6 +5,7 @@ import { CATEGORIES } from '@/lib/ai/types';
 import { plain } from '@/lib/label';
 import { fmtClosing } from '@/lib/text';
 import { recTone } from '@/lib/tone';
+import { usePages } from './pager';
 import { Settle } from './today';
 import { Fail, send } from './ui';
 
@@ -37,6 +38,7 @@ export function MailInbox({ initial, tenders, first }: { initial: any; tenders: 
   const { box } = d, all: any[] = d.mails;
   const GROUPS: [string, (m: any) => boolean][] = [['All', () => true], ['Tenders', isTender], ['Needs help', (m) => ['needs_review', 'failed'].includes(m.status) || !!m.problem], ['Other', (m) => !isTender(m) && ['done', 'dismissed'].includes(m.status)]];
   const list = all.filter(GROUPS.find(([k]) => k === show)![1]), open = all.find((m) => m.id === id);
+  const { shown, pager } = usePages(list, { size: 10, noun: 'emails', label: (m) => short(m.received_at), focus: first ? (m) => m.id === first : undefined, reset: show });
   const run = async (name: string, f: () => Promise<unknown>) => { setBusy(name); setErr(''); try { await f(); } catch (e: any) { setErr(e.message); } finally { await load(); setBusy(''); } };
   const pick = (m: any) => { setId(m.id); if (!m.opened_at) send(`/api/inbox/${m.id}`).then(() => { load(); dispatchEvent(new Event('mail-opened')); }, () => {}); };
   useEffect(() => { const m = first && initial.mails.find((x: any) => x.id === first); if (m) pick(m); /* only for a link to one email */ }, []); // eslint-disable-line
@@ -54,7 +56,7 @@ export function MailInbox({ initial, tenders, first }: { initial: any; tenders: 
     <Fail text={err} />
     <div className={`mail ${open ? 'reading' : ''}`}>
       <section className="card mail-list"><div className="tabs" role="group" aria-label="Show">{GROUPS.map(([k, f]) => <button key={k} aria-pressed={show === k} onClick={() => setShow(k)}>{k}<span className="small soft" style={{ marginLeft: 6 }}>{all.filter(f).length}</span></button>)}</div>
-        {list.length ? <ul>{list.map((m) => <li key={m.id}><button className={`mail-row ${m.opened_at ? '' : 'new'}`} aria-current={m.id === id || undefined} onClick={() => pick(m)}>
+        {pager}{list.length ? <ul>{shown.map((m) => <li key={m.id}><button className={`mail-row ${m.opened_at ? '' : 'new'}`} aria-current={m.id === id || undefined} onClick={() => pick(m)}>
           <span className="who-from">{m.sender_name || m.sender_email || 'Unknown sender'}{!m.opened_at && <span className="sr"> (not opened)</span>}</span><span className="small soft" suppressHydrationWarning>{short(m.received_at)}</span><span className="subject">{m.subject}</span><Result m={m} /></button></li>)}</ul>
           : <p className="soft">{all.length ? 'No email in this group.' : 'No email has arrived since the watcher started.'}</p>}</section>
       {open ? <Detail key={open.id} m={open} tenders={tenders} reload={load} back={() => setId(null)} /> : <section className="card mail-none"><p className="soft">{all.length ? 'Choose an email to see what the watcher found.' : 'New emails appear here by themselves. Tenders are read, registered and assessed.'}</p></section>}

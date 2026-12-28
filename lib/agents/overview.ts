@@ -22,7 +22,7 @@ export async function agentsOverview(user: User) {
     from agent_runs r left join users u on u.id = r.user_id
     where not exists (select 1 from tenders t where t.id = any(r.tender_ids) and (${v.sql}) is not true)
       and ($2 or r.agent <> 'watcher' or cardinality(r.tender_ids) > 0) and ($3 or r.agent <> 'assistant' or r.user_id = $1) and ($3 or not r.test)
-    order by r.started_at desc limit 60`, [user.id, files, manage]);
+    order by r.started_at desc limit 300`, [user.id, files, manage]);
   return {
     can: { files, manage, edit }, defaultModel: defaultModel(), runs,
     agents: AGENT_IDS.map((id) => {

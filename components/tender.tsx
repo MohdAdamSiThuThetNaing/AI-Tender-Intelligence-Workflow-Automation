@@ -6,6 +6,7 @@ import { recTone } from '@/lib/tone';
 import { Chat } from './chat';
 import { DateBlock } from './date';
 import { Folder } from './folder';
+import { usePages } from './pager';
 import { Upload } from './today';
 import { Fail, send } from './ui';
 
@@ -34,6 +35,7 @@ export function TenderView({ initial, portfolios, isAi, me }: { initial: any; po
   const now = FLOW.findIndex(([k]) => k === t.stage), closed = t.stage in END;
   const reqs = d.requirements, docs = d.documents;
   const tabs = ['Overview', `Requirements (${reqs.length})`, `Documents (${docs.length})`, 'Folder', 'Ask', 'History'];
+  const history = usePages(d.audit as any[], { size: 12, noun: 'entries', label: (a) => when(a.at) });
   const conflicts = d.changes.filter((c: any) => c.status === 'conflict');
   const show = (c: any, v: string | null) => (v === null ? 'empty' : c.field === 'closing' ? fmtClosing({ closing_at: v, closing_has_time: true, timezone: t.timezone }) : v);
 
@@ -55,7 +57,7 @@ export function TenderView({ initial, portfolios, isAi, me }: { initial: any; po
           {can['tender.edit'] && !closed && <label className="check"><input type="checkbox" checked={t.documents_complete} disabled={busy} onChange={(e) => run({ action: 'documents_complete', value: e.target.checked })} />All tender documents have been received</label>}</section>}
         {tab === 'Folder' && <Folder tenderId={t.id} stamp={`${t.folder_path}|${t.sync_status}|${docs.filter((x: any) => x.sp_status === 'synced').length}`} />}
         {tab === 'Ask' && <Chat tenderId={t.id} isAi={isAi} suggestions={['What are the biggest risks in this tender?', 'What mandatory documents are missing?', 'What has changed since the original tender was received?', `Why is the recommendation ${t.recommendation ?? 'what it is'}?`]} />}
-        {tab === 'History' && <section className="card"><ul className="list">{d.audit.map((a: any) => <li key={a.id}><div className="row between"><strong>{a.action}</strong><span className="small soft">{a.actor}, {when(a.at)}</span></div>{Object.entries(a.detail).filter(([, v]) => v !== null && v !== undefined && String(v) !== '').map(([k, v]) => <div key={k} className="small soft" style={{ overflowWrap: 'anywhere' }}>{k}: {k === 'provider' ? plain(String(v)) : Array.isArray(v) ? v.join(', ') : typeof v === 'object' ? JSON.stringify(v) : String(v)}</div>)}</li>)}</ul></section>}
+        {tab === 'History' && <section className="card">{history.pager}<ul className="list">{history.shown.map((a: any) => <li key={a.id}><div className="row between"><strong>{a.action}</strong><span className="small soft">{a.actor}, {when(a.at)}</span></div>{Object.entries(a.detail).filter(([, v]) => v !== null && v !== undefined && String(v) !== '').map(([k, v]) => <div key={k} className="small soft" style={{ overflowWrap: 'anywhere' }}>{k}: {k === 'provider' ? plain(String(v)) : Array.isArray(v) ? v.join(', ') : typeof v === 'object' ? JSON.stringify(v) : String(v)}</div>)}</li>)}</ul></section>}
       </div>
       <Side d={d} run={run} busy={busy} closed={closed} openFolder={() => setTab('Folder')} />
     </div>
@@ -139,9 +141,10 @@ function Overview({ d, run, busy, portfolios, closed }: { d: any; run: Run; busy
 
 function Requirements({ d, run, busy, closed }: { d: any; run: Run; busy: boolean; closed: boolean }) {
   const [open, setOpen] = useState(''), editor = d.permissions['proposal.edit'] && !closed;
+  const { shown, pager } = usePages(d.requirements as any[], { size: 10, noun: 'requirements', label: (r) => (r.mandatory ? 'mandatory' : 'optional') });
   return <section className="card"><div className="row between"><h2>Compliance matrix</h2>{d.requirements.length > 0 && <a className="btn" href={`/api/tenders/${d.tender.id}/compliance`}>Download as Excel</a>}</div>
     {!d.requirements.length && <p className="soft">No requirements were found yet. Add the tender documents to fill this list.</p>}
-    <ul className="list">{d.requirements.map((r: any) => <li key={r.id} className="stack"><div className="row between" style={{ alignItems: 'start' }}><span style={{ flex: '1 1 260px' }}>{r.text}</span><span className="row">{r.mandatory && <span className="tag">Mandatory</span>}<span className={`tag ${REQ[r.status][1]}`}>{REQ[r.status][0]}</span></span></div>
+    {pager}<ul className="list">{shown.map((r: any) => <li key={r.id} className="stack"><div className="row between" style={{ alignItems: 'start' }}><span style={{ flex: '1 1 260px' }}>{r.text}</span><span className="row">{r.mandatory && <span className="tag">Mandatory</span>}<span className={`tag ${REQ[r.status][1]}`}>{REQ[r.status][0]}</span></span></div>
       {r.rationale && <span className="small soft">{r.decided_by_name ? `${r.decided_by_name}: ` : ''}{r.rationale}</span>}{r.response && <span className="small">Our response: {r.response}</span>}{r.owner && <span className="small soft">Owner: {r.owner}</span>}<Proof e={{ quote: r.quote, page: r.page, documentId: r.document_id, filename: r.filename }} />
       {editor && (open !== r.id ? <button className="link small" style={{ justifySelf: 'start' }} onClick={() => setOpen(r.id)} aria-label={`Update: ${r.text}`}>Update</button> : <form className="form" onSubmit={async (e) => { e.preventDefault(); const f = formData(e.currentTarget); if (await run({ action: 'requirement', requirementId: r.id, status: f.status, reason: f.reason, response: f.response, ownerId: f.ownerId || null })) setOpen(''); }}>
         <label>Do we meet it?<select name="status" defaultValue={r.status}>{Object.entries(REQ).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select></label><label>Owner<select name="ownerId" defaultValue={r.owner_id ?? ''}><option value="">Nobody</option>{d.users.map((u: any) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
