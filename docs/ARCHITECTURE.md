@@ -13,6 +13,9 @@ flowchart LR
   J --> AI{{AI provider}}
   AI --> G[Gemini]
   AI --> F[Fixed rules, no key]
+  J --> M{{Mailbox provider}}
+  M --> MG[Microsoft Graph]
+  M --> MS[Simulated mailbox]
   J --> S{{SharePoint provider}}
   S --> SIM[Simulated library]
   S -.later.-> GR[Microsoft Graph]
@@ -22,6 +25,16 @@ flowchart LR
 ```
 
 One Next.js application serves the pages, the API and the worker. PostgreSQL holds all data, including the original files and the job queue. That keeps the setup small, and a change and the work that follows from it are saved in the same transaction.
+
+## The three agents
+
+| Agent | Starts | AI step | What the code checks |
+|---|---|---|---|
+| Tender Watcher | `intake` job | `lib/agents/watcher/prompt.ts` | `lib/intake.ts`: every quote, duplicates, conflicts |
+| Go / No-Go Analyst | `assess` job | `lib/agents/analyst/prompt.ts` | `lib/assess.ts`: requirements, score, advice |
+| Tender Assistant | a question | `lib/agents/assistant/prompt.ts` | `lib/assistant.ts`: what this person may see, sources |
+
+An agent never calls another agent. The Watcher saves a tender and queues an `assess` job, which starts the Analyst. A paused agent leaves its jobs in the queue. `track()` in `lib/agents/run.ts` records each run with its time, model, tokens and error. No agent can decide or change a stage, except that the first assessment opens the Pursuit decision.
 
 ## Workflow
 
@@ -129,4 +142,4 @@ Write a class with the methods of `SharePointProvider` in `lib/sharepoint/types.
 | `download` | `GET .../content` |
 | `move` | `PATCH /drives/{id}/items/{id}` with a new `parentReference` |
 
-Prefer the permission `Sites.Selected`, which limits the app to chosen sites. Entra ID sign-in would replace `login()` in `lib/auth.ts`; roles and sessions stay the same. Outlook would call `createIntake()` with each message as an `.eml` file.
+Prefer the permission `Sites.Selected`, which limits the app to chosen sites. Entra ID sign-in would replace `login()` in `lib/auth.ts`; roles and sessions stay the same. Email is already connected: see [Mailbox](MAILBOX.md).

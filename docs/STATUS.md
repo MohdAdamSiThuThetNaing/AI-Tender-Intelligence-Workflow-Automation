@@ -22,15 +22,20 @@ Prices were checked on 24 December 2026. The Flash-Lite price comes from Google'
 - Simulated SharePoint library with versions, moves, retries and recovery
 - Register with search, filter, sort, Excel export and Excel import with conflict handling
 - Compliance matrix, checklist, internal deadlines, proposal handover and project handover
+- Overview page and presentation mode for the board
 - Assistant that respects permissions and shows its sources
-- 42 automated tests, including the 16 demonstration scenarios
+- Inbox: a tender watcher for a Microsoft 365 mailbox (Microsoft Graph) or a simulated mailbox
+- Three agents with their own prompt, model, switch, test and work list
+- 59 automated tests, including the 16 demonstration scenarios
 
 ## Known limitations
 
 - **Gemini has been tried only with the invented sample files.** Accuracy on real tenders is not measured yet. The automated tests use a stand-in, not the real service.
-- SharePoint, WorkflowMax and the proposal application are simulated. There is no Microsoft Graph code yet.
+- SharePoint, WorkflowMax and the proposal application are simulated. Only the mailbox uses Microsoft Graph.
+- **The Microsoft 365 mailbox has been tested only against a local stand-in for Microsoft Graph**, not yet with a real account.
+- The watcher asks for new email every 15 seconds. Microsoft push notifications are not used, because they need a public web address.
 - Sign-in uses email and password. Entra ID is not connected.
-- Emails are uploaded as `.eml` files. Outlook `.msg` files and old `.doc` and `.xls` files are not supported.
+- Outlook `.msg` files and old `.doc` and `.xls` files are not supported.
 - Scanned documents need a Gemini key.
 - Search uses PostgreSQL full-text search, not embeddings, so it can miss passages that use different words.
 - Without a key, the rules read only clearly labelled documents, judge 5 of 11 criteria and answer a few fixed questions.
@@ -45,6 +50,6 @@ Prices were checked on 24 December 2026. The Flash-Lite price comes from Google'
 
 1. Measure extraction on 20 to 30 public tenders and compare with a person's reading.
 2. Add Entra ID sign-in and a Microsoft Graph provider on a test site.
-3. Read a shared mailbox through Graph.
+3. Try the mailbox with a real test account.
 4. Add embeddings if the measured search quality needs them.
 5. Move the worker to its own process before heavier use.

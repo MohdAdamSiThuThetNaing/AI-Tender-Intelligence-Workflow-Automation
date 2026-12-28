@@ -13,6 +13,12 @@ Status codes: 400 invalid input, 401 not signed in, 403 role not allowed, 404 no
 | POST `/api/login`, `/api/logout` | Session | none / signed in |
 | GET `/api/health` | Is the database ready? | none |
 | POST `/api/intake` | Upload files: form field `files`, optional `tenderId`. Returns 202; reading continues in the background | `tender.create` |
+| GET `/api/agents` | State of the three agents and their latest work | Signed in |
+| POST `/api/agents/{id}` | `{"action":"switch","enabled"}`, `{"action":"model","model"}` or `{"action":"test"}`. Ids: `watcher`, `analyst`, `assistant` | `settings.manage` |
+| GET, POST `/api/inbox` | Emails and the state of the mailbox. POST checks the mailbox now | `tender.create` |
+| GET, POST `/api/inbox/{id}` | Text and attachments of one email. POST marks it as opened | `tender.create` |
+| GET `/api/inbox/summary` | Number of unopened emails and the newest result | Signed in |
+| POST `/api/inbox/test` | `{"kind":"tender"\|"digest"\|"addendum"\|"other"}`. Simulated mailbox only | `tender.create` |
 | POST `/api/intake/{id}` | `{"action":"retry"\|"dismiss"\|"create"}` or `{"action":"link","tenderId"}` | `tender.create` |
 | GET `/api/tenders` | Register. Query: `search`, `stage`, `closing` (days), `sort` | signed in |
 | POST `/api/tenders` | Register by hand: `title`, and optional `client`, `reference`, `closing`, `location`, `portfolio`, `scope` | `tender.create` |

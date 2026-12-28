@@ -1,4 +1,4 @@
-# AI Tender Intelligent Workflow Automation
+# Tender Buddy 2027
 
 A web application that takes a tender from the first email to the final result. It reads tender documents, checks them against a company profile, advises **Go, Hold or No-Go**, and guides the team through approval, proposal preparation, submission and outcome.
 
@@ -70,13 +70,19 @@ A tender can also be withdrawn from any open stage.
 ## Features
 
 - **Intake:** PDF, Word, Excel, email (`.eml`) and ZIP files, or manual entry before the documents arrive. An email with five opportunities creates five records.
+- **Three agents:** the Tender Watcher reads, the Go / No-Go Analyst compares, and the Tender Assistant answers. Each has its own prompt, switch, test and list of work, on the **Agents** page. They work through the job queue and never call each other. People make every decision.
+- **Inbox and tender watcher:** reads new email from a Microsoft 365 mailbox through Microsoft Graph, about every 15 seconds. A tender email is registered, matched and assessed by itself, with a Go, Hold or No-Go advice. People still make every decision. Without Azure settings, a clearly labelled simulated mailbox is used. See [Mailbox](docs/MAILBOX.md).
 - **Evidence:** every extracted value keeps its source quote. If the quote is not in the document, the value is thrown away.
 - **Email classification:** new tenders, digests, addenda, deadline extensions, correspondence, Go / No-Go messages, outcomes and general email. An addendum updates the existing tender.
 - **Assessment:** 11 weighted criteria with reasons. A failed mandatory requirement always gives No-Go, whatever the score.
 - **Approvals:** six roles, configurable permissions, decision comments and an append-only audit log. The server checks every request.
 - **Documents:** folders with configurable names and paths, versions, automatic retries and safe repeats, in a simulated SharePoint library. The **Folder** tab shows the real folders and files of a tender.
+- **Look:** dark and light colours, a menu that can be made narrow, and a page frame that also works on a phone.
 - **Register:** search, filter, sort, Excel export, and Excel import with conflict handling.
 - **Proposal and project handover:** compliance matrix, checklist, internal deadlines and structured packages.
+- **Overview for the board:** closing dates ahead, open tenders by stage, AI advice, results, and the latest human decisions beside the AI advice. All numbers come from the register. **Present** opens any page in full screen with larger text, and the arrow keys show the overview one part at a time.
+- **Search or ask:** Command K (or Ctrl K) finds a tender or passes a question to the assistant, from any page.
+- **Today:** a line of coming closing dates, and the path of each tender through the seven stages.
 - **Assistant:** answers questions about one tender or the whole register, shows its sources and respects permissions.
 
 ## Technology
@@ -110,6 +116,8 @@ To use AI, add your key to `GEMINI_API_KEY` in `.env.local` and restart. Without
 | `GEMINI_API_KEY` | Google AI Studio key |
 | `GEMINI_MODEL` | Model name. Default: `gemini-3.5-flash` |
 | `SHAREPOINT_SIM_DIR` | Folder for the simulated SharePoint library |
+| `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `MAIL_ADDRESS` | Microsoft 365 mailbox. Set all four, or none for the simulated mailbox |
+| `MAIL_CHECK_SECONDS` | Time between two checks. Default: 15 |
 
 Git ignores `.env.local`. Never commit a key.
 
@@ -157,7 +165,7 @@ npm test
 npm run typecheck
 ```
 
-There are 42 automated tests. 16 run the demonstration scenarios through the real API routes. The others cover damaged files, conflicts, rate limits, concurrent changes and access rules. They use fixed rules or a local stand-in for Gemini, so they need no key.
+There are 59 automated tests. 16 run the demonstration scenarios through the real API routes. The others cover damaged files, conflicts, rate limits, concurrent changes and access rules. They use fixed rules or a local stand-in for Gemini, so they need no key.
 
 The tests erase and rebuild `tender_desk_test`. They refuse any database whose name does not end in `_test`.
 
@@ -167,11 +175,14 @@ The tests erase and rebuild `tender_desk_test`. They refuse any database whose n
 |---|---|
 | `app/` | Pages and API routes |
 | `components/` | User interface |
-| `lib/ai/` | Gemini and the fixed rules |
+| `lib/agents/` | The three agents: prompts, registry, runs and tests |
+| `lib/ai/` | Connection to Gemini, and the fixed rules |
 | `lib/intake.ts`, `lib/match.ts` | Reading files, checking quotes, finding duplicates |
 | `lib/assess.ts` | Scoring and advice |
 | `lib/workflow.ts` | Stages, permissions and human decisions |
+| `lib/mail/` | Microsoft Graph mailbox, simulated mailbox and the tender watcher |
 | `lib/sharepoint/`, `lib/sync.ts` | Document library and folder sync |
+| `lib/overview.ts` | Numbers for the overview page |
 | `lib/jobs.ts` | Background work and retries |
 | `migrations/` | Database schema |
 | `tests/`, `samples/` | Automated tests and invented tender files |
