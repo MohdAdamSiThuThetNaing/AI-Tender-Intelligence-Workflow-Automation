@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { CATEGORIES } from '@/lib/ai/types';
+import { plain } from '@/lib/label';
 import { Fail, send } from './ui';
 
 export function Upload({ tenderId, onDone, text }: { tenderId?: string; onDone?: () => void; text: string }) {
@@ -30,6 +31,12 @@ export function AddTender() {
 }
 
 const STATUS: Record<string, [string, string]> = { queued: ['Waiting', ''], processing: ['Reading…', 'info'], done: ['Done', 'good'], needs_review: ['Needs your help', 'warn'], failed: ['Failed', 'bad'] };
+/** What a person can do when the system could not finish a file or an email alone. */
+export const Settle = ({ i, tenders, settle }: { i: any; tenders: { id: string; code: string; title: string }[]; settle: (id: string, a: object) => void }) => ['needs_review', 'failed'].includes(i.status) ? <div className="row">
+  {i.status === 'failed' && <button onClick={() => settle(i.id, { action: 'retry' })}>Try again</button>}
+  {i.category && <select aria-label={`Tender for ${i.filename}`} defaultValue="" onChange={(e) => e.target.value && settle(i.id, { action: 'link', tenderId: e.target.value })}><option value="" disabled>Add to a tender…</option>{tenders.map((t) => <option key={t.id} value={t.id}>{t.code} {t.title}</option>)}</select>}
+  {i.category && i.result.some((r: any) => r.outcome === 'needs_review') && <button onClick={() => settle(i.id, { action: 'create' })}>Register as new</button>}
+  <button onClick={() => settle(i.id, { action: 'dismiss' })}>Dismiss</button></div> : null;
 export function Inbox({ items, tenders }: { items: any[]; tenders: { id: string; code: string; title: string }[] }) {
   const router = useRouter(), [err, setErr] = useState('');
   const running = items.some((i) => ['queued', 'processing'].includes(i.status));
@@ -38,13 +45,9 @@ export function Inbox({ items, tenders }: { items: any[]; tenders: { id: string;
   if (!items.length) return null;
   return <section className="card" aria-live="polite"><h2>Recently added files</h2><Fail text={err} /><ul className="list">{items.map((i) => <li key={i.id} className="stack">
     <div className="row between" style={{ flexWrap: 'nowrap', alignItems: 'start' }}><strong style={{ overflowWrap: 'anywhere' }}>{i.filename}</strong><span className={`tag ${STATUS[i.status][1]}`}>{STATUS[i.status][0]}</span></div>
-    {i.category && <span className="small soft">{CATEGORIES[i.category as keyof typeof CATEGORIES]}. Read by: {i.provider}</span>}
+    {i.category && <span className="small soft">{CATEGORIES[i.category as keyof typeof CATEGORIES]}. Read by: {plain(i.provider)}</span>}
     {i.result.map((r: any, n: number) => <span key={n} className="small">{r.note} {r.tenderId && <Link href={`/tenders/${r.tenderId}`}>Open</Link>}</span>)}
-    {i.error && <span className="small">{i.error}</span>}{i.category === 'admin' && <span className="small">No tender was created.</span>}
-    {['needs_review', 'failed'].includes(i.status) && <div className="row">
-      {i.status === 'failed' && <button onClick={() => settle(i.id, { action: 'retry' })}>Try again</button>}
-      {i.category && <select aria-label={`Tender for ${i.filename}`} defaultValue="" onChange={(e) => e.target.value && settle(i.id, { action: 'link', tenderId: e.target.value })}><option value="" disabled>Add to a tender…</option>{tenders.map((t) => <option key={t.id} value={t.id}>{t.code} {t.title}</option>)}</select>}
-      {i.category && i.result.some((r: any) => r.outcome === 'needs_review') && <button onClick={() => settle(i.id, { action: 'create' })}>Register as new</button>}
-      <button onClick={() => settle(i.id, { action: 'dismiss' })}>Dismiss</button></div>}
+    {i.error && <span className="small">{plain(i.error)}</span>}{i.category === 'admin' && <span className="small">No tender was created.</span>}
+    <Settle i={i} tenders={tenders} settle={settle} />
   </li>)}</ul></section>;
 }

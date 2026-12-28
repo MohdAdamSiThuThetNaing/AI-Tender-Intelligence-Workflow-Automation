@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import { plain } from '@/lib/label';
 import { fmtClosing } from '@/lib/text';
 import { recTone } from '@/lib/tone';
 import { Chat } from './chat';
@@ -18,7 +19,7 @@ const localIn = (d: string | null, tz: string, time: boolean) => { if (!d) retur
 const formData = (f: HTMLFormElement) => Object.fromEntries(new FormData(f)) as Record<string, string>;
 type Run = (a: object) => Promise<boolean>;
 
-const Proof = ({ e }: { e?: any }) => e?.quote ? <details className="small"><summary>Source</summary><blockquote>“{e.quote}”</blockquote><span className="soft">{e.documentId ? <a href={`/api/documents/${e.documentId}`}>{e.filename ?? 'Document'}</a> : e.filename}{e.page ? `, page ${e.page}` : ''}{e.provider ? `. Read by: ${e.provider}` : ''}</span></details> : null;
+const Proof = ({ e }: { e?: any }) => e?.quote ? <details className="small"><summary>Source</summary><blockquote>“{e.quote}”</blockquote><span className="soft">{e.documentId ? <a href={`/api/documents/${e.documentId}`}>{e.filename ?? 'Document'}</a> : e.filename}{e.page ? `, page ${e.page}` : ''}{e.provider ? `. Read by: ${plain(e.provider)}` : ''}</span></details> : null;
 
 export function TenderView({ initial, portfolios, isAi, me }: { initial: any; portfolios: string[]; isAi: boolean; me: { role: string; portfolio: string | null } }) {
   const [d, setD] = useState(initial), [tab, setTab] = useState('Overview'), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [wait, setWait] = useState(false);
@@ -37,14 +38,14 @@ export function TenderView({ initial, portfolios, isAi, me }: { initial: any; po
   const show = (c: any, v: string | null) => (v === null ? 'empty' : c.field === 'closing' ? fmtClosing({ closing_at: v, closing_has_time: true, timezone: t.timezone }) : v);
 
   return <>
-    <div className="head"><DateBlock t={t} open={!closed && t.stage !== 'awaiting'} big /><div className="stack"><div className="row"><span className="soft">{t.code}</span>{t.confidential && <span className="tag warn">Confidential</span>}{closed && <span className={`tag ${t.stage === 'won' ? 'good' : ''}`}>{END[t.stage]}</span>}{working && <span className="tag info" role="status">Updating…</span>}</div>
+    <div className="hero"><div className="head"><DateBlock t={t} open={!closed && t.stage !== 'awaiting'} big /><div className="stack"><div className="row"><span className="soft">{t.code}</span>{t.confidential && <span className="tag warn">Confidential</span>}{closed && <span className={`tag ${t.stage === 'won' ? 'good' : ''}`}>{END[t.stage]}</span>}{working && <span className="tag info" role="status">Updating…</span>}</div>
       <h1>{t.title}</h1><p className="soft">{t.client ?? 'Client not stated'}. Closing: {fmtClosing(t)}</p></div></div>
-    {!closed && <ol className="stages" aria-label="Progress">{FLOW.map(([k, l], i) => <li key={k} className={i < now ? 'past' : i === now ? 'now' : ''} aria-current={i === now ? 'step' : undefined}><i aria-hidden="true">{i < now && <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2.600"><path d="M2 7.500l3.500 3.500L12 3.500" /></svg>}</i>{l}{i < now && <span className="sr"> (done)</span>}{i === now && <small>In progress</small>}</li>)}</ol>}
+    {!closed && <ol className="stages" aria-label="Progress">{FLOW.map(([k, l], i) => <li key={k} className={i < now ? 'past' : i === now ? 'now' : ''} aria-current={i === now ? 'step' : undefined}><i aria-hidden="true">{i < now && <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2.600"><path d="M2 7.500l3.500 3.500L12 3.500" /></svg>}</i>{l}{i < now && <span className="sr"> (done)</span>}{i === now && <small>In progress</small>}</li>)}</ol>}</div>
     <Fail text={err} />
-    {t.sync_status === 'failed' && <div className="note bad row between"><span>The folder is not up to date. {d.jobError?.last_error} {d.jobError?.status === 'queued' ? 'The system will try again by itself.' : ''} No document was lost.</span>{can['tender.edit'] && <button disabled={busy} onClick={() => run({ action: 'retry_sync' })}>Try again now</button>}</div>}
+    {t.sync_status === 'failed' && <div className="note bad row between"><span>The folder is not up to date. {plain(d.jobError?.last_error)} {d.jobError?.status === 'queued' ? 'The system will try again by itself.' : ''} No document was lost.</span>{can['tender.edit'] && <button disabled={busy} onClick={() => run({ action: 'retry_sync' })}>Try again now</button>}</div>}
     {conflicts.map((c: any) => <div key={c.id} className="note warn stack"><strong>{LABEL[c.field] ?? c.field}: two sources disagree</strong><span>Current value: {show(c, c.old_value)}</span><span>{c.filename ?? 'Excel register'}: {show(c, c.new_value)}</span>{c.quote && <blockquote>“{c.quote}”</blockquote>}{can['tender.edit'] && !closed && <div className="row"><button disabled={busy} onClick={() => run({ action: 'resolve_change', changeId: c.id, accept: false })}>Keep the current value</button><button disabled={busy} onClick={() => run({ action: 'resolve_change', changeId: c.id, accept: true })}>Use the new value</button></div>}</div>)}
     <div className="cols">
-      <div className="stack" style={{ gap: 28 }}>
+      <div className="stack" style={{ gap: 20 }}>
         <Next d={d} run={run} busy={busy} me={me} />
         <div className="tabs" role="tablist">{tabs.map((x) => { const k = x.split(' (')[0]; return <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{x}</button>; })}</div>
         {tab === 'Overview' && <Overview d={d} run={run} busy={busy} portfolios={portfolios} closed={closed} />}
@@ -54,7 +55,7 @@ export function TenderView({ initial, portfolios, isAi, me }: { initial: any; po
           {can['tender.edit'] && !closed && <label className="check"><input type="checkbox" checked={t.documents_complete} disabled={busy} onChange={(e) => run({ action: 'documents_complete', value: e.target.checked })} />All tender documents have been received</label>}</section>}
         {tab === 'Folder' && <Folder tenderId={t.id} stamp={`${t.folder_path}|${t.sync_status}|${docs.filter((x: any) => x.sp_status === 'synced').length}`} />}
         {tab === 'Ask' && <Chat tenderId={t.id} isAi={isAi} suggestions={['What are the biggest risks in this tender?', 'What mandatory documents are missing?', 'What has changed since the original tender was received?', `Why is the recommendation ${t.recommendation ?? 'what it is'}?`]} />}
-        {tab === 'History' && <section className="card"><ul className="list">{d.audit.map((a: any) => <li key={a.id}><div className="row between"><strong>{a.action}</strong><span className="small soft">{a.actor}, {when(a.at)}</span></div>{Object.entries(a.detail).filter(([, v]) => v !== null && v !== undefined && String(v) !== '').map(([k, v]) => <div key={k} className="small soft" style={{ overflowWrap: 'anywhere' }}>{k}: {Array.isArray(v) ? v.join(', ') : typeof v === 'object' ? JSON.stringify(v) : String(v)}</div>)}</li>)}</ul></section>}
+        {tab === 'History' && <section className="card"><ul className="list">{d.audit.map((a: any) => <li key={a.id}><div className="row between"><strong>{a.action}</strong><span className="small soft">{a.actor}, {when(a.at)}</span></div>{Object.entries(a.detail).filter(([, v]) => v !== null && v !== undefined && String(v) !== '').map(([k, v]) => <div key={k} className="small soft" style={{ overflowWrap: 'anywhere' }}>{k}: {k === 'provider' ? plain(String(v)) : Array.isArray(v) ? v.join(', ') : typeof v === 'object' ? JSON.stringify(v) : String(v)}</div>)}</li>)}</ul></section>}
       </div>
       <Side d={d} run={run} busy={busy} closed={closed} openFolder={() => setTab('Folder')} />
     </div>
@@ -70,7 +71,7 @@ function Next({ d, run, busy, me }: { d: any; run: Run; busy: boolean; me: any }
   const failed = d.requirements.filter((r: any) => r.mandatory && r.status === 'not_met');
   let title = '', body: React.ReactNode = null;
   switch (t.stage) {
-    case 'identified': title = 'The first assessment is running'; body = d.jobError?.status === 'failed' ? <><p className="note bad">The assessment failed: {d.jobError.last_error}</p>{can['tender.edit'] && <button style={{ justifySelf: 'start' }} disabled={busy} onClick={() => run({ action: 'reassess' })}>Try again</button>}</> : <p className="soft">{d.jobError ? `The last attempt failed (${d.jobError.last_error}). The system tries again by itself.` : 'This takes a moment.'}</p>; break;
+    case 'identified': title = d.analystPaused ? 'The first assessment is waiting' : 'The first assessment is running'; body = d.analystPaused ? <p className="soft">The Go / No-Go Analyst is paused. An administrator can turn it on under Agents.</p> : d.jobError?.status === 'failed' ? <><p className="note bad">The assessment failed: {plain(d.jobError.last_error)}</p>{can['tender.edit'] && <button style={{ justifySelf: 'start' }} disabled={busy} onClick={() => run({ action: 'reassess' })}>Try again</button>}</> : <p className="soft">{d.jobError ? `The last attempt failed (${plain(d.jobError.last_error)}). The system tries again by itself.` : 'This takes a moment.'}</p>; break;
     case 'pursuit': {
       const other = me.role === 'portfolio_leader' && me.portfolio && t.portfolio && me.portfolio !== t.portfolio;
       const last = d.decisions.at(-1);
@@ -95,14 +96,18 @@ function Next({ d, run, busy, me }: { d: any; run: Run; busy: boolean; me: any }
       title = 'Prepare the proposal';
       body = <><p>{done} of {must.length} mandatory requirements are finished. Complete them under Requirements.</p>{can['proposal.edit'] && <button className="main" style={{ justifySelf: 'start' }} disabled={busy || done < must.length} onClick={() => run({ action: 'compliance_review' })}>Confirm the final compliance review</button>}</>; break;
     }
-    case 'submission':
+    case 'submission': {
+      const sent = d.documents.filter((x: any) => !['assessment', 'approval', 'handover', 'addendum', 'correspondence'].includes(x.kind));
       title = 'Record the submission';
-      body = can['submission.record'] ? <form className="form" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); run({ action: 'submit', submittedAt: new Date(String(f.get('at'))).toISOString(), method: f.get('method'), confirmation: f.get('confirmation'), documentIds: f.getAll('doc') }); }}>
-        <p className="wide soft">This app never submits a tender. Submit it yourself, then record it here.</p><label>Submitted at (your local time)<input name="at" type="datetime-local" required /></label><label>Method<input name="method" required placeholder="For example: council portal" /></label><label>Confirmation number<input name="confirmation" /></label>
-        <fieldset className="wide stack" style={{ border: 0, padding: 0, margin: 0 }}><legend style={{ fontWeight: 600, marginBottom: 8 }}>Submitted documents</legend>{d.documents.map((x: any) => <label key={x.id} className="check"><input type="checkbox" name="doc" value={x.id} />{x.filename}</label>)}</fieldset><div className="wide"><button className="main" disabled={busy}>Record submission</button></div></form> : waitFor('the Tender Coordinator'); break;
+      body = can['submission.record'] ? <form className="stack" style={{ gap: 14 }} onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget), at = String(f.get('at') ?? ''); run({ action: 'submit', submittedAt: (at ? new Date(at) : new Date()).toISOString(), method: f.get('method'), confirmation: f.get('confirmation'), documentIds: f.getAll('doc') }); }}>
+        <p className="soft">Submit the tender yourself first. This app never sends it.</p>
+        <label>How was it submitted?<span className="one"><input name="method" required maxLength={300} autoComplete="off" placeholder="For example: council portal, receipt REC-1024" /><button className="main" disabled={busy}>Record submission</button></span></label>
+        <details><summary>Add details (optional)</summary><div className="form" style={{ marginTop: 14 }}><label>Submitted at (empty means now)<input name="at" type="datetime-local" /></label><label>Confirmation number<input name="confirmation" /></label>
+          {sent.length > 0 && <fieldset className="wide stack" style={{ border: 0, padding: 0, margin: 0 }}><legend style={{ fontWeight: 600, marginBottom: 8 }}>Which documents were submitted?</legend>{sent.map((x: any) => <label key={x.id} className="check"><input type="checkbox" name="doc" value={x.id} />{x.filename}</label>)}</fieldset>}</div></details></form> : waitFor('the Tender Coordinator'); break;
+    }
     case 'awaiting':
       title = 'Waiting for the client'; 
-      body = <>{d.submission && <p>Submitted {when(d.submission.submitted_at)} by {d.submission.person}. Method: {d.submission.method}.</p>}{can['outcome.record'] && <form className="form" onSubmit={(e) => { e.preventDefault(); run({ action: 'outcome', outcome: out, ...formData(e.currentTarget) }); }}><label>Result<select value={out} onChange={(e) => setOut(e.target.value)}><option value="won">Won</option><option value="lost">Lost</option><option value="withdrawn">Withdrawn</option></select></label><label className="wide">Client feedback<textarea name="feedback" /></label>{out !== 'won' && <label className="wide">Reasons<textarea name="reasons" required /></label>}{out === 'lost' && <label className="wide">Lessons learned<textarea name="lessons" required /></label>}<div className="wide"><button className="main" disabled={busy}>Record result</button></div></form>}</>; break;
+      body = <>{d.submission && <p>Submitted {when(d.submission.submitted_at)} by {d.submission.person}. Method: {d.submission.method}.{d.submission.confirmation && ` Confirmation number: ${d.submission.confirmation}.`}</p>}{can['outcome.record'] && <form className="form" onSubmit={(e) => { e.preventDefault(); run({ action: 'outcome', outcome: out, ...formData(e.currentTarget) }); }}><label>Result<select value={out} onChange={(e) => setOut(e.target.value)}><option value="won">Won</option><option value="lost">Lost</option><option value="withdrawn">Withdrawn</option></select></label><label className="wide">Client feedback<textarea name="feedback" /></label>{out !== 'won' && <label className="wide">Reasons<textarea name="reasons" required /></label>}{out === 'lost' && <label className="wide">Lessons learned<textarea name="lessons" required /></label>}<div className="wide"><button className="main" disabled={busy}>Record result</button></div></form>}</>; break;
     default:
       title = `This tender is closed: ${END[t.stage]}`;
       body = d.outcome ? <dl>{[['Feedback', d.outcome.feedback], ['Reasons', d.outcome.reasons], ['Lessons learned', d.outcome.lessons]].filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl> : <p>{d.decisions.at(-1)?.comments}</p>;
@@ -118,8 +123,8 @@ function Overview({ d, run, busy, portfolios, closed }: { d: any; run: Run; busy
   const editor = d.permissions['tender.edit'] && !closed;
   const lists: [string, string][] = [['deliverables', 'Deliverables'], ['evaluation', 'Evaluation criteria'], ['qualifications', 'Qualifications and experience'], ['insurance', 'Insurance'], ['risks', 'Contract terms to watch']];
   return <>
-    {a && <section className="card"><div className="row between"><h2>Assessment</h2><span className="small soft">Made by: {a.provider}</span></div>
-      <div className="row"><span className="score">{a.score ?? '–'}</span><span className={`tag big ${recTone(a.recommendation)}`} >{a.recommendation}</span></div><p>{a.explanation}</p>
+    {a && <section className="card"><div className="row between"><h2>Assessment</h2><span className="small soft">Made by: {plain(a.provider)}</span></div>
+      <div className="row"><span className="score">{a.score ?? '–'}</span><span className={`tag big ${recTone(a.recommendation)}`} >{a.recommendation}</span></div>{a.score !== null && <span className="bar wide-bar" aria-hidden="true"><span style={{ width: `${a.score}%` }} /></span>}<p>{a.explanation}</p>
       {a.gaps.length > 0 && <div><h3>Gaps</h3><ul>{a.gaps.map((x: string, i: number) => <li key={i}>{x}</li>)}</ul></div>}{a.actions.length > 0 && <div><h3>What to do</h3><ul>{a.actions.map((x: string, i: number) => <li key={i}>{x}</li>)}</ul></div>}{a.risks.length > 0 && <div><h3>Risks</h3><ul>{a.risks.map((x: string, i: number) => <li key={i}>{x}</li>)}</ul></div>}
       <details><summary>How the score is calculated</summary><div className="scroll" tabIndex={0}><table><thead><tr><th scope="col">Criterion</th><th scope="col">Score</th><th scope="col">Weight</th><th scope="col">Reason</th></tr></thead><tbody>{a.criteria.map((c: any) => <tr key={c.key}><td>{c.label}</td><td className="num">{c.score ?? 'Not judged'}{c.score !== null && <span className="bar" aria-hidden="true"><span style={{ width: `${c.score}%` }} /></span>}</td><td className="num">{c.weight}</td><td>{c.reason}{c.evidence && <blockquote>{c.evidence}</blockquote>}</td></tr>)}</tbody></table></div></details>
       <p className="small soft">This is advice. A person makes the decision.</p></section>}
@@ -145,7 +150,7 @@ function Requirements({ d, run, busy, closed }: { d: any; run: Run; busy: boolea
 
 function Side({ d, run, busy, closed, openFolder }: { d: any; run: Run; busy: boolean; closed: boolean; openFolder: () => void }) {
   const t = d.tender, can = d.permissions, who = d.users.find((u: any) => u.id === t.responsible_id), [withdraw, setWithdraw] = useState(false);
-  return <aside className="stack" style={{ gap: 28 }}>
+  return <aside className="stack" style={{ gap: 20 }}>
     <section className="card"><h2>Responsible person</h2>{can['tender.edit'] && !closed ? <select aria-label="Change the responsible person" value={t.responsible_id ?? ''} disabled={busy} onChange={(e) => run({ action: 'assign', userId: e.target.value || null })}><option value="">Nobody</option>{d.users.map((u: any) => <option key={u.id} value={u.id}>{u.name}</option>)}</select> : <p>{who?.name ?? 'Nobody yet'}</p>}</section>
     <section className="card"><h2>Folder</h2>{t.folder_path ? <p className="small" style={{ overflowWrap: 'anywhere' }}>{t.folder_path}</p> : <p className="soft">{t.folder_name ? 'Not created yet.' : 'Created during the preparation.'}</p>}{t.folder_name && <span className={`tag ${t.sync_status === 'synced' ? 'good' : t.sync_status === 'failed' ? 'bad' : 'warn'}`} style={{ justifySelf: 'start' }}>{{ synced: 'Up to date', failed: 'Failed', pending: 'Updating', none: 'Not started' }[t.sync_status as string]}</span>}{t.folder_path && <button style={{ justifySelf: 'start' }} onClick={openFolder}>Open folder</button>}<span className="small soft">Simulated SharePoint. Nothing is sent to Microsoft.</span></section>
     {d.decisions.length > 0 && <section className="card"><h2>Decisions</h2><ul className="list">{d.decisions.map((x: any) => <li key={x.id}><strong>{x.kind === 'formal' ? 'Formal' : 'Pursuit'}: {DEC[x.decision]}</strong><div className="small soft">{x.person}, {when(x.created_at)}</div>{x.comments && <div className="small">{x.comments}</div>}</li>)}</ul></section>}
