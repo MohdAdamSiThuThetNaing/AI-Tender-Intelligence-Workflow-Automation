@@ -12,6 +12,7 @@ import * as tenders from '@/app/api/tenders/route';
 import { score } from '@/lib/assess';
 import { pool, q } from '@/lib/db';
 import { runJobs } from '@/lib/jobs';
+import { overview } from '@/lib/overview';
 import { locate, parseFile } from '@/lib/parse';
 import { buildSamples } from '@/lib/samples';
 import { DEFAULTS } from '@/lib/settings';
@@ -128,7 +129,10 @@ describe('confidential tenders', () => {
   it('are hidden everywhere from people without access', async () => {
     await upload({ 'a.pdf': pick('01') });
     const t = await tenderBy('RSC-2027-014'); const d = await get(t.id);
+    expect((await act('leader', t.id, { action: 'pursuit', decision: 'pursue' })).status).toBe(200);
     await act('coordinator', t.id, { action: 'confidential', value: true });
+    const board = async (role: string) => { const o = await overview((await q('select * from users where role = $1', [role]))[0] as any); return [o.open.length, o.decisions.length]; };
+    expect(await board('project_manager')).toEqual([0, 0]); expect(await board('executive')).toEqual([1, 1]);
     expect((await http('pm', tenders.GET)).data.tenders).toHaveLength(0);
     expect((await get(t.id, 'pm')).error.code).toBe('not_found');
     expect((await http('pm', documents.GET, { id: d.documents[0].id })).status).toBe(404);
@@ -197,7 +201,7 @@ describe('Gemini connection (against a local stand-in server)', () => {
     await upload({ 'a.txt': doc('Creek Study', 'CS-1') });
     for (let n = 0; n < 4; n++) await drain();
     const i = (await q('select * from intakes'))[0];
-    expect(i).toMatchObject({ status: 'failed', error: expect.stringMatching(/Gemini error 500/) });
+    expect(i).toMatchObject({ status: 'failed', error: expect.stringMatching(/AI service error 500/) });
     replies = [{ status: 200, body: analysis({}) }, { status: 200, body: judge }];
     await http('coordinator', intakeItem.POST, { id: i.id, json: { action: 'retry' } }); await runJobs();
     expect(await tenderBy('CS-1')).toBeTruthy();
