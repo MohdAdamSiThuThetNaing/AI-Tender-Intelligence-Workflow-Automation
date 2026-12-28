@@ -77,6 +77,7 @@ A tender can also be withdrawn from any open stage.
 - **Assessment:** 11 weighted criteria with reasons. A failed mandatory requirement always gives No-Go, whatever the score.
 - **Approvals:** six roles, configurable permissions, decision comments and an append-only audit log. The server checks every request.
 - **Documents:** folders with configurable names and paths, versions, automatic retries and safe repeats, in a simulated SharePoint library. The **Folder** tab shows the real folders and files of a tender.
+- **Long lists:** each page is a bar that shows what it holds, such as its closing dates. Red marks a page with a tender that closes within 7 days.
 - **Look:** dark and light colours, a menu that can be made narrow, and a page frame that also works on a phone.
 - **Register:** search, filter, sort, Excel export, and Excel import with conflict handling.
 - **Proposal and project handover:** compliance matrix, checklist, internal deadlines and structured packages.
