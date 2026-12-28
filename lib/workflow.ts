@@ -34,7 +34,7 @@ export const Action = z.discriminatedUnion('action', [
   z.object({ ...base, action: z.literal('request_formal') }),
   z.object({ ...base, action: z.literal('formal'), decision: z.enum(['go', 'no_go', 'hold']), comments: comment.min(1, 'Write a short reason for the decision.') }),
   z.object({ ...base, action: z.literal('compliance_review') }),
-  z.object({ ...base, action: z.literal('submit'), submittedAt: z.iso.datetime({ offset: true }), method: comment.min(1, 'Enter how the tender was submitted.'), confirmation: comment.optional(), documentIds: z.array(id) }),
+  z.object({ ...base, action: z.literal('submit'), submittedAt: z.iso.datetime({ offset: true }), method: comment.min(1, 'Enter how the tender was submitted.'), confirmation: comment.optional(), documentIds: z.array(id).default([]) }),
   z.object({ ...base, action: z.literal('outcome'), outcome: z.enum(['won', 'lost', 'withdrawn']), feedback: comment.optional(), reasons: comment.optional(), lessons: comment.optional() }),
   z.object({ ...base, action: z.literal('send_handover'), kind: z.enum(['proposal', 'project']) }),
 ]);
@@ -219,11 +219,11 @@ export async function act(user: User, tenderId: string, a: Action) {
       case 'submit': {
         if (new Date(a.submittedAt).getTime() > Date.now() + 5 * 60_000) throw badRequest('The submission time cannot be in the future.');
         const n = (await one('select count(*)::int as n from documents where tender_id = $1 and id = any($2)', [t.id, a.documentIds], db))!.n;
-        if (!n || n !== new Set(a.documentIds).size) throw badRequest('Choose the documents that were submitted.');
+        if (n !== new Set(a.documentIds).size) throw badRequest('A chosen document does not belong to this tender.');
         await q('insert into submissions (tender_id, submitted_at, method, confirmation, document_ids, user_id) values ($1,$2,$3,$4,$5,$6)', [t.id, a.submittedAt, a.method, a.confirmation || null, a.documentIds, user.id], db);
         await move(db, t, 'awaiting');
         const late = t.closing_at && new Date(a.submittedAt) > new Date(t.closing_at);
-        await saveGenerated(db, t.id, 'Submission record.txt', 'submission', [`Submitted: ${a.submittedAt}${late ? ' (after the closing time)' : ''}`, `Method: ${a.method}`, `Confirmation: ${a.confirmation || 'none'}`, `Recorded by: ${user.name}`].join('\n'), user.id);
+        await saveGenerated(db, t.id, 'Submission record.txt', 'submission', [`Submitted: ${a.submittedAt}${late ? ' (after the closing time)' : ''}`, `Method: ${a.method}`, `Confirmation: ${a.confirmation || 'none'}`, `Documents: ${a.documentIds.length ? (await q('select filename from documents where id = any($1) order by filename', [a.documentIds], db)).map((x) => x.filename).join(', ') : 'not recorded'}`, `Recorded by: ${user.name}`].join('\n'), user.id);
         await sync(); name = 'Submission recorded'; detail = { submittedAt: a.submittedAt, method: a.method, late: !!late };
         break;
       }
