@@ -13,7 +13,7 @@ export async function approvals(user: User) {
   const s = await getSettings(), away = await activeAbsences(), covers = away.filter((a) => a.stand_in_id === user.id), r = await record();
   const people = await q('select id, name, role, portfolio from users where active order by name');
   const list = (await listTenders(user)).filter((t) => t.stage === 'pursuit' || t.stage === 'go_no_go'), ids = list.map((t) => t.id);
-  const must = await q(`select tender_id, count(*)::int as n, count(*) filter (where status = 'met')::int as met, count(*) filter (where status = 'not_met')::int as failed from requirements where mandatory and tender_id = any($1) group by tender_id`, [ids]);
+  const must = await q(`select tender_id, count(*)::int as n, count(*) filter (where status = 'met')::int as met, count(*) filter (where status = 'not_met')::int as failed from requirements where mandatory and replaced_at is null and tender_id = any($1) group by tender_id`, [ids]);
   const unread = new Set((await q('select distinct tender_id from addenda where reviewed_at is null and tender_id = any($1)', [ids])).map((x) => x.tender_id)), clash = new Set((await q(`select distinct tender_id from changes where status = 'conflict' and tender_id = any($1)`, [ids])).map((x) => x.tender_id));
   const rows = list.map((t) => {
     const kind = t.stage === 'pursuit' ? ('pursuit' as const) : ('formal' as const), m = must.find((x) => x.tender_id === t.id);

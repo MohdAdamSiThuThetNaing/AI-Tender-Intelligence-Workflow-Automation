@@ -21,7 +21,7 @@ export function internalDeadlines(closing: Date | null, tz = 'UTC', now = new Da
 
 /** Everything a separate proposal application needs. The format is described in docs/API.md. */
 export async function buildProposalPackage(db: Db, t: Row) {
-  const reqs = await q('select r.*, u.name as owner from requirements r left join users u on u.id = r.owner_id where tender_id = $1 order by mandatory desc, r.created_at', [t.id], db);
+  const reqs = await q('select r.*, u.name as owner from requirements r left join users u on u.id = r.owner_id where tender_id = $1 and replaced_at is null order by mandatory desc, r.created_at', [t.id], db);
   const docs = await q('select id, filename, kind, version, sha256 from documents where tender_id = $1 order by created_at', [t.id], db);
   const who = await one('select name, email from users where id = $1', [t.responsible_id], db);
   const deadlines = internalDeadlines(t.closing_at && new Date(t.closing_at), t.timezone ?? 'UTC');
@@ -47,7 +47,7 @@ export async function buildProjectPackage(db: Db, t: Row) {
     project: { sourceTenderId: t.id, code: t.code, name: t.title, client: t.client, clientReference: t.reference, location: t.location, portfolio: t.portfolio, scope: t.scope },
     contact: { name: who?.name ?? null, email: who?.email ?? null },
     deliverables: (t.lists.deliverables ?? []).map((d: any) => d.text), risks: (t.lists.risks ?? []).map((d: any) => d.text),
-    commitments: (await q('select text, response from requirements where tender_id = $1 and mandatory order by created_at', [t.id], db)).map((r) => ({ requirement: r.text, ourResponse: r.response })),
+    commitments: (await q('select text, response from requirements where tender_id = $1 and mandatory and replaced_at is null order by created_at', [t.id], db)).map((r) => ({ requirement: r.text, ourResponse: r.response })),
     submission: sub && { submittedAt: iso(sub.submitted_at), method: sub.method, confirmation: sub.confirmation }, folder: t.folder_path,
   };
 }

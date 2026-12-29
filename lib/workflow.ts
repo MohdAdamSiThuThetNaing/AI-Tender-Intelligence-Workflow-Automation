@@ -33,6 +33,7 @@ export const Action = z.discriminatedUnion('action', [
   z.object({ ...base, action: z.literal('requirement'), requirementId: id, status: z.enum(['met', 'not_met', 'unknown']).optional(), reason: comment.optional(), response: comment.optional(), ownerId: id.nullable().optional() }),
   z.object({ ...base, action: z.literal('resolve_change'), changeId: id, accept: z.boolean() }),
   z.object({ ...base, action: z.literal('review_addendum'), addendumId: id }),
+  z.object({ ...base, action: z.literal('replace_requirement'), addendumId: id, requirementId: id, undo: z.boolean().default(false) }),
   z.object({ ...base, action: z.literal('reopen_formal'), comments: comment.min(1, 'Write why the decision must be made again.') }),
   z.object({ ...base, action: z.literal('bid_cost'), hours: z.number().min(0).max(20_000).nullable(), value: z.number().min(0).max(100_000_000_000).nullable() }),
   z.object({ ...base, action: z.literal('request_formal') }),
@@ -51,7 +52,7 @@ export const RULES: Record<Action['action'], { needs: Permission; stages: Stage[
   documents_complete: { needs: 'tender.edit', stages: 'open' }, confidential: { needs: 'tender.edit', stages: 'any' },
   create_folder: { needs: 'tender.edit', stages: ['administration', 'go_no_go', 'proposal', 'submission', 'awaiting'] }, retry_sync: { needs: 'tender.edit', stages: 'any' },
   reassess: { needs: 'tender.edit', stages: 'open' }, requirement: { needs: 'proposal.edit', stages: 'open' }, resolve_change: { needs: 'tender.edit', stages: 'open' },
-  review_addendum: { needs: 'tender.edit', stages: 'open' }, reopen_formal: { needs: 'tender.edit', stages: ['proposal', 'submission'] }, bid_cost: { needs: 'tender.edit', stages: 'open' },
+  review_addendum: { needs: 'tender.edit', stages: 'open' }, replace_requirement: { needs: 'tender.edit', stages: 'open' }, reopen_formal: { needs: 'tender.edit', stages: ['proposal', 'submission'] }, bid_cost: { needs: 'tender.edit', stages: 'open' },
   request_formal: { needs: 'tender.edit', stages: ['administration'] },
   formal: { needs: 'formal.decide', stages: ['go_no_go'] },
   compliance_review: { needs: 'proposal.edit', stages: ['proposal'] },
@@ -112,6 +113,18 @@ const move = (db: Db, t: Row, stage: Stage, extra: Row = {}) => {
   return q(`update tenders set ${k.map((c, i) => `${c} = $${i + 2}`).join(', ')} where id = $1`, [t.id, ...Object.values(set)], db);
 };
 
+/** The text of the rule that takes the place of an older requirement: a requirement of the addendum, or the change it names. */
+export const newRule = (addendum: Row, k: { because: string }): string => {
+  const change = addendum.added.some((r: any) => r.text === k.because) ? null : addendum.items.find((i: any) => i.list === 'amendment' && i.after === k.because);
+  return change ? change.text : k.because;
+};
+
+/** A mandatory requirement without an answer opens a finished compliance review again. The proposal package gets the new list. */
+async function requirementsChanged(db: Db, t: Row) {
+  if (t.stage === 'submission' && (await one(`select 1 from requirements where tender_id = $1 and replaced_at is null and mandatory and (status <> 'met' or coalesce(response, '') = '')`, [t.id], db))) await move(db, t, 'proposal', { compliance_reviewed_by: null, compliance_reviewed_at: null });
+  if (['proposal', 'submission'].includes(t.stage)) await q(`update packages set content = $2, delivery_status = 'not_sent', delivery_ref = null where tender_id = $1 and kind = 'proposal' and delivery_status <> 'pending'`, [t.id, JSON.stringify(await buildProposalPackage(db, t))], db);
+}
+
 export async function act(user: User, tenderId: string, a: Action) {
   return tx(async (db) => {
     const t = await loadTender(user, tenderId, db, true);
@@ -120,7 +133,7 @@ export async function act(user: User, tenderId: string, a: Action) {
     if (a.version !== t.version) throw conflict('Someone else changed this tender. The page now shows the latest version. Check it and try again.');
     if (!stageAllows(a.action, t.stage)) throw conflict(`This is not possible while the tender is in the stage "${STAGES[t.stage as Stage]}".`);
 
-    const reqs = await q('select * from requirements where tender_id = $1 order by created_at', [t.id], db);
+    const reqs = await q('select * from requirements where tender_id = $1 and replaced_at is null order by created_at', [t.id], db);
     const latest = await one('select * from assessments where tender_id = $1 order by created_at desc limit 1', [t.id], db);
     let detail: Row = {}, name: string = a.action;
     const right = a.action === 'pursuit' || a.action === 'formal' ? await mayDecide(user, a.action, t, db) : null;
@@ -197,10 +210,36 @@ export async function act(user: User, tenderId: string, a: Action) {
       case 'review_addendum': {
         const x = await one('update addenda set reviewed_by = $3, reviewed_at = now() where id = $1 and tender_id = $2 and reviewed_at is null returning *', [a.addendumId, t.id, user.id], db);
         if (!x) throw notFound('This addendum was already read.');
-        // New mandatory requirements need an answer, so a finished compliance review is opened again.
-        if (t.stage === 'submission' && reqs.some((r) => r.mandatory && (r.status !== 'met' || !r.response))) await move(db, t, 'proposal', { compliance_reviewed_by: null, compliance_reviewed_at: null });
-        if (['proposal', 'submission'].includes(t.stage)) { await q(`update packages set content = $2, delivery_status = 'not_sent', delivery_ref = null where tender_id = $1 and kind = 'proposal' and delivery_status <> 'pending'`, [t.id, JSON.stringify(await buildProposalPackage(db, t))], db); }
+        await requirementsChanged(db, t);
         name = 'Addendum read'; detail = { file: x.filename };
+        break;
+      }
+      case 'replace_requirement': {
+        const x = await one('select * from addenda where id = $1 and tender_id = $2', [a.addendumId, t.id], db), k = x?.recheck.find((r: any) => r.id === a.requirementId);
+        const old = k && (await one('select * from requirements where id = $1 and tender_id = $2', [k.id, t.id], db));
+        if (!x || !old) throw badRequest('This addendum does not name this requirement as changed.');
+        if (!a.undo) {
+          if (old.replaced_at) throw conflict('This requirement was already replaced.');
+          await q('update requirements set replaced_at = now(), replaced_by = $2, replaced_addendum = $3 where id = $1', [old.id, user.id, x.id], db);
+          // The new rule must be in the list before the old one leaves it. Usually the addendum already added it; if it only named the change, it is added here.
+          const text = newRule(x, k);
+          let next = await one('select id from requirements where tender_id = $1 and text = $2 and replaced_at is null', [t.id, text], db);
+          const quote = x.items.find((i: any) => i.list === 'amendment' && i.after === k.because)?.quote ?? null;
+          if (!next) next = await one(`insert into requirements (tender_id, text, category, mandatory, document_id, quote, replaces)
+            values ($1, $2, $3, $4, (select id from documents where tender_id = $1 and filename = $5 order by created_at desc limit 1), $6, $7) returning id`, [t.id, text, old.category, old.mandatory, x.filename, quote, old.id], db);
+          // What was mandatory stays mandatory, and keeps its owner. The old response is not copied, because it answers the old rule.
+          await q('update requirements set mandatory = mandatory or $2, owner_id = coalesce(owner_id, $3) where id = $1', [next!.id, old.mandatory, old.owner_id], db);
+          name = 'Requirement replaced'; detail = { requirement: old.text, now: text, file: x.filename };
+        } else {
+          if (!old.replaced_at || old.replaced_addendum !== x.id) throw conflict('This requirement is already in the list.');
+          await q('update requirements set replaced_at = null, replaced_by = null, replaced_addendum = null where id = $1', [old.id], db);
+          // Takes back what the replacement added, unless somebody has worked on it or another replaced requirement needs it.
+          const rest = x.recheck.filter((r: any) => r.because === k.because && r.id !== old.id).map((r: any) => r.id);
+          if (!(await one('select 1 from requirements where id = any($1::uuid[]) and replaced_at is not null', [rest], db))) await q(`delete from requirements where replaces = any($1::uuid[]) and decided_by is null and response is null and replaced_at is null`, [[old.id, ...rest]], db);
+          name = 'Requirement brought back'; detail = { requirement: old.text, file: x.filename };
+        }
+        await requirementsChanged(db, t);
+        await enqueue(db, 'assess', t.id);
         break;
       }
       case 'reopen_formal': {

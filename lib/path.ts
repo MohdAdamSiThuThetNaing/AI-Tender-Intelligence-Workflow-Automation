@@ -54,7 +54,7 @@ export async function tenderPath(user: User, id: string, only?: string[]) {
   const t = await loadTender(user, id), s = await getSettings();
   const a = await one('select * from assessments where tender_id = $1 order by created_at desc limit 1', [t.id]);
   if (!a || !['pursuit', 'administration', 'go_no_go'].includes(t.stage)) return { state: 'none' as const, steps: [] as Step[] };
-  const { calc, ...p } = pathToGo(a, t, await q<Req>('select id, text, mandatory, status, category from requirements where tender_id = $1 order by mandatory desc, created_at', [t.id]), s);
+  const { calc, ...p } = pathToGo(a, t, await q<Req>('select id, text, mandatory, status, category from requirements where tender_id = $1 and replaced_at is null order by mandatory desc, created_at', [t.id]), s);
   if (!only) return { ...p, goAt: s.scoring.goAt };
   const r = calc(p.steps.filter((x) => only.includes(x.id)));
   return { ...p, goAt: s.scoring.goAt, then: { score: r.score, advice: r.recommendation } };

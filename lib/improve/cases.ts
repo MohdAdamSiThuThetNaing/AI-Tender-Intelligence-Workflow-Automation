@@ -112,4 +112,4 @@ export async function newCorrections(agent: Learner, since: Date | null): Promis
 /** Requirements that the profile did not answer, but a person did. The profile is the right place for this, not a prompt. */
 export const profileGaps = (sql: string, param: string): Promise<Row[]> => q(`select distinct on (r.id) r.id, r.text, r.status, r.rationale, t.id as tender_id, t.code from requirements r join tenders t on t.id = r.tender_id
   join audit_log a on a.tender_id = t.id and a.action = 'Requirement updated' and a.detail->>'requirement' = r.text and a.detail->>'from' = 'unknown' and a.detail->>'to' = r.status
-  where r.decided_by is not null and r.status <> 'unknown' and ${sql} order by r.id, a.at desc limit 20`, [param]);
+  where r.decided_by is not null and r.replaced_at is null and r.status <> 'unknown' and ${sql} order by r.id, a.at desc limit 20`, [param]);

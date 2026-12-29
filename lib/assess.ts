@@ -54,7 +54,7 @@ export async function assessTender(id: string) {
   const s = await getSettings();
   const t = await one('select * from tenders where id = $1', [id]);
   if (!t) return;
-  const reqs = await q('select id, text, mandatory, status, decided_by, rationale from requirements where tender_id = $1 order by mandatory desc, created_at', [id]);
+  const reqs = await q('select id, text, mandatory, status, decided_by, rationale from requirements where tender_id = $1 and replaced_at is null order by mandatory desc, created_at', [id]);
   const provider = agentAi('analyst', s);
   return track('analyst', { label: `${t.code} ${t.title}`, tenderIds: [id] }, async (note) => {
   note({ summary: '', provider: provider.name });
@@ -69,7 +69,7 @@ export async function assessTender(id: string) {
       const v = verdict.get(r.id);
       await q(`update requirements set status = $2, rationale = $3 where id = $1 and decided_by is null`, [r.id, v?.status ?? 'unknown', v?.reason ?? null], db);
     }
-    const latest = await q<Req>('select id, text, mandatory, status from requirements where tender_id = $1', [id], db);
+    const latest = await q<Req>('select id, text, mandatory, status from requirements where tender_id = $1 and replaced_at is null', [id], db);
     const r = score(j, now, latest, s);
     const missing = missingInfo(now, latest);
     const gaps = [...latest.filter((x) => x.status === 'not_met').map((x) => `Not met: ${x.text}`), ...j.gaps];

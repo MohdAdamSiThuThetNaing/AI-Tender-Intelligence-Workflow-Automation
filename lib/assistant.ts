@@ -24,7 +24,7 @@ async function gather(user: User, question: string, tenderId?: string, agent: As
   for (const t of focus.slice(0, 3)) {
     const [as] = await q('select * from assessments where tender_id = $1 order by created_at desc limit 1', [t.id]);
     if (as) src.push({ label: `${t.code} assessment`, tenderId: t.id, text: `Recommendation ${as.recommendation}. ${as.explanation}\nRisks: ${as.risks.join('; ') || 'none listed'}\nGaps: ${as.gaps.join('; ') || 'none listed'}\nMissing information: ${as.missing.join('; ') || 'none'}` });
-    const reqs = await q('select * from requirements where tender_id = $1', [t.id]);
+    const reqs = await q('select * from requirements where tender_id = $1 and replaced_at is null', [t.id]);
     if (reqs.length) src.push({ label: `${t.code} requirements`, tenderId: t.id, text: reqs.map((r) => `- ${r.mandatory ? 'Mandatory' : 'Optional'}: ${r.text} Status: ${r.status}. Response: ${r.response ?? 'none'}`).join('\n') });
     const say = (x: string) => (/^\d{4}-\d\d-\d\dT.*Z$/.test(x) ? fmtClosing({ closing_at: x, closing_has_time: true, timezone: t.timezone }) : x);
     for (const c of await q('select c.*, d.filename from changes c left join documents d on d.id = c.document_id where c.tender_id = $1 order by c.created_at', [t.id]))
@@ -62,7 +62,7 @@ async function ownRecords(user: User, agent: 'watcher' | 'analyst', all: Row[], 
     out.push({ label: 'How the score works', text: `Go starts at ${s.scoring.goAt}, Hold at ${s.scoring.holdAt}. Weights: ${Object.entries(s.scoring.weights).map(([k, w]) => `${CRITERIA[k as Criterion]} ${w}`).join(', ')}. ${s.scoring.comfortableDays} days before closing is comfortable. A mandatory requirement that is not met always means No-Go.` });
     for (const a of await q('select distinct on (tender_id) * from assessments where tender_id = any($1) order by tender_id, created_at desc', [ids]))
       out.push({ label: `${code(a.tender_id)} how I judged it`, tenderId: a.tender_id, text: `${a.recommendation}, score ${a.score ?? 'none'}. ${a.explanation}${focus.length ? `\n${a.criteria.map((c: Row) => `- ${c.label}: ${c.score ?? 'not judged'} (weight ${c.weight}). ${c.reason}`).join('\n')}` : ''}` });
-    if (focus.length) for (const r of await q('select r.tender_id, r.text, r.status, r.rationale, u.name as by from requirements r left join users u on u.id = r.decided_by where r.tender_id = any($1) order by r.created_at limit 80', [focus.slice(0, 3).map((x) => x.id)]))
+    if (focus.length) for (const r of await q('select r.tender_id, r.text, r.status, r.rationale, u.name as by from requirements r left join users u on u.id = r.decided_by where r.tender_id = any($1) and r.replaced_at is null order by r.created_at limit 80', [focus.slice(0, 3).map((x) => x.id)]))
       out.push({ label: `${code(r.tender_id)} requirement`, tenderId: r.tender_id, text: `${r.text} Status: ${r.status.replace('_', ' ')}. Reason: ${r.rationale ?? 'none'}. ${r.by ? `Decided by a person: ${r.by}.` : 'Judged by me.'}` });
   }
   return out;
