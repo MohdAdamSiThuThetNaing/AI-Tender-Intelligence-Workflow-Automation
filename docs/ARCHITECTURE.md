@@ -42,6 +42,7 @@ An agent never calls another agent. The Watcher saves a tender and queues an `as
 stateDiagram-v2
   [*] --> identified
   identified --> pursuit: assessment done
+  pursuit --> pursuit: More information
   pursuit --> administration: Pursue
   pursuit --> declined: Decline
   administration --> go_no_go: sent to review
@@ -49,13 +50,16 @@ stateDiagram-v2
   go_no_go --> proposal: Go
   go_no_go --> declined: No-Go
   proposal --> submission: compliance review done
+  proposal --> go_no_go: sent back after an addendum
+  submission --> go_no_go: sent back after an addendum
+  submission --> proposal: addendum adds a mandatory requirement
   submission --> awaiting: submission recorded
   awaiting --> won
   awaiting --> lost
   note right of awaiting: Withdrawn is possible from every open stage
 ```
 
-`lib/workflow.ts` is the only code that moves a tender. For each action it checks the role, the stage and the record version inside one transaction.
+`lib/workflow.ts` is the only code that moves a tender. For each action it checks the role, the stage and the record version inside one transaction. While an addendum has not been read, it refuses the review, a Go, the compliance review and the submission.
 
 ## Database
 

@@ -74,20 +74,47 @@ The voice is computer-generated, and waiting times are sped up.
 ## Workflow
 
 ```mermaid
-flowchart LR
-  A[Identified] --> B[Pursuit decision]
-  B -->|Pursue| C[Preparation]
-  B -->|Decline| X[Declined]
-  C --> D[Go / No-Go]
-  D -->|Go| E[Proposal]
-  D -->|No-Go| X
-  E --> F[Submission]
-  F --> G[Awaiting result]
-  G --> H[Won]
-  G --> I[Lost]
+flowchart TD
+  IN["Email, upload or manual entry"] --> W["Tender Watcher reads it and code checks every quote"]
+  W -->|New tender| ID[Identified]
+  W -->|Not clear| P["A person settles it"]
+  P --> ID
+  ID --> AN["Go / No-Go Analyst gives a score and advice"]
+  AN --> PU{"Pursuit decision<br/>Portfolio Leader"}
+  PU -->|More information| PU
+  PU -->|Decline| X[Declined]
+  PU -->|Pursue| PR["Preparation<br/>Tender Coordinator"]
+  PR --> GO{"Go / No-Go<br/>Executive"}
+  GO -->|Hold| GO
+  GO -->|No-Go| X
+  GO -->|Go| PP["Proposal<br/>compliance matrix"]
+  PP --> SU["Submission<br/>a person submits"]
+  SU --> AW[Awaiting result]
+  AW --> WON["Won<br/>project handover"]
+  AW --> LOST["Lost<br/>lessons learned"]
+  AD["Addendum"] -.->|A person must read it| PR
+  AD -.->|After Go, it can send the tender back| GO
 ```
 
-A tender can also be withdrawn from any open stage.
+| Stage | Who acts | What has to happen before the next stage |
+|---|---|---|
+| **Identified** | AI and code | The file is read, the tender is registered, and the first assessment is done. The screen shows each step live. |
+| **Pursuit decision** | Portfolio Leader | Pursue, Decline, or ask for more information. A leader decides only for the own portfolio. |
+| **Preparation** | Tender Coordinator | A closing date, a responsible person and a folder. Conflicting information is resolved. The cost to bid can be estimated. |
+| **Go / No-Go** | Executive | Go, No-Go or Hold, with a reason. Go is refused while a mandatory requirement is not met or after the closing date. |
+| **Proposal** | Coordinator, Project Manager, Reviewer | Every mandatory requirement is met and has a response. Then the final compliance review is confirmed. |
+| **Submission** | Tender Coordinator | A person submits the tender outside the app, and records how. The app never submits. |
+| **Awaiting result** | Coordinator or Portfolio Leader | Won creates the project handover. Lost asks for the reasons and the lessons learned. |
+
+These rules apply along the way:
+
+- **Addendum:** the tender cannot go to review, Go or submission until a person has read what changed. After a Go, the coordinator can send it back to the Go / No-Go decision. A new mandatory requirement opens a finished compliance review again.
+- **Reminders:** after 24 and 48 hours without a decision, and 3 days and 1 day before the closing date. An administrator can change these times.
+- **Cover:** while a person is away, the chosen stand-in decides. The record shows both names.
+- **Withdraw:** possible from every open stage, with a reason.
+- **Advice is never a decision.** AI cannot move a tender past the pursuit decision.
+
+The names in the table are the default roles. An administrator can change who may do what in **Settings**.
 
 ## Features
 
@@ -100,7 +127,7 @@ A tender can also be withdrawn from any open stage.
 - **Addendum summary:** shows the old and new values, the new requirements and which older ones to check again. The tender cannot go to review, Go or submission until a person has read it.
 - **Reminders:** decisions that wait too long and closing dates, sent to Microsoft Teams or to a simulated channel. See [docs/REMINDERS.md](docs/REMINDERS.md).
 - **Cover:** a stand-in decides while a person is away, only on the chosen days. The record shows both names.
-- **Calendar:** closing dates, decision dates and internal deadlines as an `.ics` file.
+- **Calendar:** opens the closing date in Outlook, or downloads all dates as an `.ics` file.
 - **Cost to bid:** estimated hours, cost and share of the contract value beside the decision. People enter the hours; AI does not guess them.
 - **Assessment:** 11 weighted criteria with reasons. A failed mandatory requirement always gives No-Go, whatever the score.
 - **Approvals:** six roles, configurable permissions, decision comments and an append-only audit log. The server checks every request.
