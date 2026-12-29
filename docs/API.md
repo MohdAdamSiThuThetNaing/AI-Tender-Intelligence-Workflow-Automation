@@ -61,6 +61,7 @@ Send `version` from the tender you last loaded. An old version returns 409.
 | `formal` | `decision`: go, no_go, hold; `comments` | go_no_go |
 | `compliance_review` | | proposal |
 | `review_addendum` | `addendumId` | open |
+| `replace_requirement` | `addendumId`, `requirementId`, `undo?`. Only a requirement that the addendum lists under "Check these again" | open |
 | `reopen_formal` | `comments` | proposal, submission |
 | `bid_cost` | `hours`, `value` (a number or null) | open |
 | `submit` | `submittedAt`, `method`, `confirmation`, `documentIds` | submission |

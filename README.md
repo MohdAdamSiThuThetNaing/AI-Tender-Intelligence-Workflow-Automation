@@ -142,7 +142,7 @@ A confidential tender appears only to the people who may see it, on every page.
 - **Evidence:** every extracted value keeps its source quote. If the quote is not in the document, the value is thrown away.
 - **Email classification:** new tenders, digests, addenda, deadline extensions, correspondence, Go / No-Go messages, outcomes and general email. An addendum updates the existing tender.
 - **Live progress:** each new file shows its real step (received, reading, comparing, ready), the time so far and the usual time.
-- **Addendum summary:** shows the old and new values, the new requirements and which older ones to check again. The tender cannot go to review, Go or submission until a person has read it.
+- **Addendum summary:** shows the old and new values, the new requirements and which older ones to check again. One press marks an old requirement as replaced: it leaves the score, the new rule takes its place, and it can be undone. The tender cannot go to review, Go or submission until a person has read it.
 - **Reminders:** decisions that wait too long and closing dates, sent to Microsoft Teams or to a simulated channel. See [docs/REMINDERS.md](docs/REMINDERS.md).
 - **Cover:** a stand-in decides while a person is away, only on the chosen days. The record shows both names.
 - **Cost to bid:** estimated hours, cost and share of the contract value beside the decision. People enter the hours; AI does not guess them.
@@ -246,7 +246,7 @@ npm test
 npm run typecheck
 ```
 
-There are 111 automated tests. 16 run the demonstration scenarios through the real API routes. The others cover damaged files, conflicts, rate limits, concurrent changes, access rules, wrong tenders, the Improvement Agent, users and the AI budget. They use fixed rules or a local stand-in for Gemini, so they need no key.
+There are 113 automated tests. 16 run the demonstration scenarios through the real API routes. The others cover damaged files, conflicts, rate limits, concurrent changes, access rules, wrong tenders, the Improvement Agent, users and the AI budget. They use fixed rules or a local stand-in for Gemini, so they need no key.
 
 `npm run accuracy` is a separate test with the real AI service. It reads the synthetic RFP pack, compares the results with the right answers in `scripts/accuracy-truth.ts`, and records the time and the cost. It needs a Gemini key and the pack in `rfp-pack/`, which is not part of this repository.
 
