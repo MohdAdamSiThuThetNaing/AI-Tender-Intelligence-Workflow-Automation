@@ -1,6 +1,6 @@
 import { agentsOverview } from './agents/overview';
 import { AGENTS, type Askable } from './agents/registry';
-import { isPaused, track } from './agents/run';
+import { isPaused, track, whyPaused } from './agents/run';
 import { ai } from './ai';
 import { conflict } from './errors';
 import { CRITERIA, getSettings, type Criterion } from './settings';
@@ -74,7 +74,7 @@ async function ownRecords(user: User, agent: 'watcher' | 'analyst', all: Row[], 
  */
 export async function ask(user: User, question: string, history: { role: string; text: string }[], tenderId?: string, o: { agent?: Askable; rules?: string[] } = {}) {
   const agent = o.agent ?? 'assistant', testing = !!o.rules;
-  if (!testing && (await isPaused(agent))) throw conflict(`The ${AGENTS[agent].name} is paused. An administrator can turn it on under Agents.`);
+  if (!testing && (await isPaused(agent))) throw conflict(await whyPaused(agent));
   const s = await getSettings(), p = ai(s.agents[agent].model, o.rules ?? s.lessons.assistant.rules);
   const work = async (note: (n: { summary: string; provider?: string }) => void) => {
     const { sources, all, focus } = await gather(user, question, tenderId, agent);

@@ -1,14 +1,17 @@
 import { ai } from '../ai';
 import { usage } from '../ai/usage';
+import { overBudget } from '../budget';
 import { one, q, type Db } from '../db';
 import { getSettings, type Settings } from '../settings';
 import { AGENTS, AGENT_IDS, type AgentId } from './registry';
 
 /** The model of one agent. Without a Gemini key all agents use the fixed rules. */
 export const agentAi = (agent: AgentId, s: Settings) => ai(s.agents[agent].model, agent === 'improver' ? [] : s.lessons[agent].rules);
-export const isPaused = async (agent: AgentId, db?: Db) => !(await getSettings(db)).agents[agent].enabled;
+/** Paused by an administrator, or because the monthly AI budget is used up. */
+export const isPaused = async (agent: AgentId, db?: Db) => !(await getSettings(db)).agents[agent].enabled || (await overBudget(db));
+export const whyPaused = async (agent: AgentId) => ((await overBudget()) ? 'The AI budget for this month is used up. An administrator can raise it under System health.' : `The ${AGENTS[agent].name} is paused. An administrator can turn it on under Agents.`);
 /** Work of a paused agent stays in the queue until the agent is turned on again. */
-export async function pausedJobs() { const s = await getSettings(); return AGENT_IDS.filter((a) => !s.agents[a].enabled).flatMap((a) => AGENTS[a].jobs as readonly string[]); }
+export async function pausedJobs() { const s = await getSettings(), over = await overBudget(); return AGENT_IDS.filter((a) => over || !s.agents[a].enabled).flatMap((a) => AGENTS[a].jobs as readonly string[]); }
 
 type About = { label: string; tenderIds?: string[]; userId?: string | null; test?: boolean };
 type Note = { summary: string; tenderIds?: string[]; provider?: string };

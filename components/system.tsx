@@ -1,0 +1,24 @@
+'use client';
+import Link from 'next/link';
+import { useCallback, useEffect, useState } from 'react';
+import { AGENTS, type AgentId } from '@/lib/agents/registry';
+import { Fail, send } from './ui';
+const STATE: Record<string, [string, string]> = { ok: ['Working', 'good'], warn: ['Look at this', 'warn'], bad: ['Problem', 'bad'], off: ['Not live', ''] };
+const usd = (n: number) => `US$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export function SystemView({ initial }: { initial: any }) {
+  const [d, setD] = useState(initial), [b, setB] = useState(initial.budget), [err, setErr] = useState(''), [said, setSaid] = useState(''), [busy, setBusy] = useState(false);
+  const load = useCallback(() => send('/api/system', undefined, 'GET').then(setD, () => {}), []);
+  useEffect(() => { const i = setInterval(() => { if (!document.hidden) load(); }, 10_000); return () => clearInterval(i); }, [load]);
+  const act = async (f: () => Promise<unknown>, done: string) => { setBusy(true); setErr(''); setSaid(''); try { await f(); setSaid(done); } catch (e: any) { setErr(e.message); } finally { await load(); setBusy(false); } };
+  const bad = d.checks.filter((c: any) => c.state === 'bad').length, warn = d.checks.filter((c: any) => c.state === 'warn').length, s = d.spent, num = (k: string, l: string, step = 'any') => <label>{l}<input type="number" min={0} step={step} value={b[k]} onChange={(e) => setB({ ...b, [k]: e.target.value === '' ? 0 : Number(e.target.value) })} /></label>;
+  return <><div className="stack"><h1>System health</h1><p className="lede" role="status">{bad ? `${bad} problem${bad === 1 ? '' : 's'} need${bad === 1 ? 's' : ''} attention.` : warn ? `${warn} point${warn === 1 ? '' : 's'} to look at.` : d.failed.length ? 'All parts are running.' : 'Everything is working.'}{d.failed.length > 0 && ` ${d.failed.length} piece${d.failed.length === 1 ? '' : 's'} of work failed.`}</p></div>
+    <Fail text={err} />{said && <p className="note" role="status">{said}</p>}
+    <section className="card"><h2>Parts of the system</h2><ul className="list">{d.checks.map((c: any) => <li key={c.name} className="sys"><strong>{c.name}</strong><span>{c.text}</span><span className={`tag ${STATE[c.state][1]}`}>{STATE[c.state][0]}</span></li>)}</ul></section>
+    {d.failed.length > 0 && <section className="card"><div className="row between"><h2>Failed work</h2><button disabled={busy} onClick={() => act(() => send('/api/system', { action: 'retry' }), 'The failed work was started again.')}>Try all again</button></div><ul className="list">{d.failed.map((j: any) => <li key={j.id} className="row between"><span style={{ flex: '1 1 300px' }}><strong>{j.work}: </strong>{j.tenderId ? <Link href={`/tenders/${j.tenderId}`}>{j.about}</Link> : j.about}<span className="small soft" style={{ display: 'block' }}>{j.error || 'No reason was recorded.'}</span></span><button disabled={busy} onClick={() => act(() => send('/api/system', { action: 'retry', id: j.id }), 'The work was started again.')}>Try again</button></li>)}</ul></section>}
+    <section className="card"><h2>AI cost this month</h2>
+      <div className="row"><strong className="mark">{usd(s.cost)}</strong>{s.limit > 0 && <span className="soft">of {usd(s.limit)}</span>}{s.over && <span className="tag bad">Used up</span>}</div>
+      {s.limit > 0 && <span className="bar wide-bar" role="img" aria-label={`${Math.round(s.share * 100)}% used`}><span style={{ width: `${Math.min(100, s.share * 100)}%`, background: s.share >= 1 ? 'var(--bad)' : undefined }} /></span>}
+      <p className="small soft">An estimate from {(s.in + s.out).toLocaleString('en-AU')} counted tokens and the prices below. The bill of the AI service decides.</p>
+      {d.month.length > 0 && <div className="scroll" tabIndex={0} aria-label="Cost of each agent"><table><thead><tr>{['Agent', 'Runs', 'Tokens', 'Cost'].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead><tbody>{d.month.map((m: any) => <tr key={m.agent}><td>{AGENTS[m.agent as AgentId]?.name ?? m.agent}</td><td className="num">{m.runs}</td><td className="num">{m.tokens.toLocaleString('en-AU')}</td><td className="num">{usd(m.cost)}</td></tr>)}</tbody></table></div>}
+      <form className="stack" style={{ gap: 14 }} onSubmit={(e) => { e.preventDefault(); act(() => send('/api/settings', { key: 'budget', value: b }, 'PUT'), 'Saved.'); }}><div className="form">{num('monthlyLimit', 'Limit for one month in US$ (0 means no limit)')}{num('inputPrice', 'US$ for a million input tokens')}{num('outputPrice', 'US$ for a million output tokens')}</div><p className="small soft">At the limit all agents stop. New files and assessments wait and go on in the next month, or when you raise the limit. Check the prices on the price list of your AI model.</p><button className="main" style={{ justifySelf: 'start' }} disabled={busy}>Save</button></form></section></>;
+}

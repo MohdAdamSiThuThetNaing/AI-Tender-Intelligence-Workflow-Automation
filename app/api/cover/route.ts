@@ -16,7 +16,7 @@ export const POST = api(null, async ({ req, user }) => {
   await tx(async (db) => {
     await q('select pg_advisory_xact_lock(7004)', [], db);
     if (a.to < (await localDay(db))) throw badRequest('These days have already passed.');
-    const names = await q('select id, name from users where id = any($1)', [[a.userId, a.standInId]], db);
+    const names = await q('select id, name from users where active and id = any($1)', [[a.userId, a.standInId]], db);
     if (names.length !== 2) throw badRequest('This person does not exist.');
     const hit = await one(`select a.*, u.name from absences a join users u on u.id = a.user_id where ended_at is null and from_date <= $2 and to_date >= $1 and (user_id = any($3)) order by (user_id = $4) desc limit 1`, [a.from, a.to, [a.userId, a.standInId], a.userId], db);
     if (hit) throw badRequest(hit.user_id === a.userId ? `${hit.name} already has a stand-in on these days.` : `${hit.name} is also away on these days. Choose another person.`);

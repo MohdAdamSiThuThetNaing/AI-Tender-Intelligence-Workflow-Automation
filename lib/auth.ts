@@ -5,10 +5,10 @@ import { AppError, forbidden } from './errors';
 import { getSettings, type Permission, type Role, type Settings } from './settings';
 
 const scrypt = promisify(_scrypt) as (p: string, s: Buffer, l: number) => Promise<Buffer>;
-export type User = { id: string; email: string; name: string; role: Role; portfolio: string | null };
+export type User = { id: string; email: string; name: string; role: Role; portfolio: string | null; mustChange?: boolean };
 export const COOKIE = 'td_session';
 const HOURS = 12;
-const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+export const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 
 export async function hashPassword(p: string) {
   const salt = randomBytes(16);
@@ -30,7 +30,9 @@ export async function login(email: string, password: string) {
     tries.set(key, { n: (t && t.until > Date.now() ? t.n : 0) + 1, until: Date.now() + 5 * 60_000 });
     throw new AppError(401, 'Email or password is incorrect.');
   }
+  if (!u!.active) throw new AppError(403, 'This account is switched off. Ask an administrator.');
   tries.delete(key);
+  await q('update users set last_login_at = now() where id = $1', [u!.id]);
   const token = randomBytes(32).toString('base64url');
   await q(`insert into sessions values ($1, $2, now() + interval '${HOURS} hours')`, [sha(token), u!.id]);
   await q('delete from sessions where expires_at < now()');
@@ -40,8 +42,8 @@ export const logout = (token: string) => q('delete from sessions where token_has
 
 export async function userFromToken(token?: string): Promise<User | null> {
   if (!token) return null;
-  return (await one<User>(`select u.id, u.email, u.name, u.role, u.portfolio from sessions s join users u on u.id = s.user_id
-    where s.token_hash = $1 and s.expires_at > now()`, [sha(token)])) ?? null;
+  return (await one<User>(`select u.id, u.email, u.name, u.role, u.portfolio, u.must_change as "mustChange" from sessions s join users u on u.id = s.user_id
+    where s.token_hash = $1 and s.expires_at > now() and u.active`, [sha(token)])) ?? null;
 }
 
 /** Today's date in the default timezone, as YYYY-MM-DD. */
@@ -49,7 +51,7 @@ export async function localDay(db?: Db) { return new Intl.DateTimeFormat('en-CA'
 export type Absence = { id: string; user_id: string; name: string; role: Role; portfolio: string | null; stand_in_id: string; stand_in: string };
 /** People who are away today, with their stand-in. */
 export const activeAbsences = async (db?: Db) => q<Absence>(`select a.id, a.user_id, u.name, u.role, u.portfolio, a.stand_in_id, i.name as stand_in from absences a join users u on u.id = a.user_id join users i on i.id = a.stand_in_id
-  where a.ended_at is null and $1::date between a.from_date and a.to_date`, [await localDay(db)], db);
+  where a.ended_at is null and u.active and i.active and $1::date between a.from_date and a.to_date`, [await localDay(db)], db);
 /** A stand-in gets only these rights, only while the person is away, and cannot pass them on. */
 const LENT: Permission[] = ['pursuit.decide', 'formal.decide', 'tender.confidential'];
 

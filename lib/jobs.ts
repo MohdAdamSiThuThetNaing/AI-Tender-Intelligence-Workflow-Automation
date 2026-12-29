@@ -48,9 +48,13 @@ export async function runJobs(max = 100) {
   return n;
 }
 
-const g = globalThis as typeof globalThis & { __worker?: NodeJS.Timeout; __busy?: boolean; __watcher?: NodeJS.Timeout; __mail?: boolean; __reminders?: NodeJS.Timeout; __improver?: NodeJS.Timeout; __improving?: boolean };
+const g = globalThis as typeof globalThis & { __worker?: NodeJS.Timeout; __busy?: boolean; __watcher?: NodeJS.Timeout; __mail?: boolean; __reminders?: NodeJS.Timeout; __improver?: NodeJS.Timeout; __improving?: boolean; __beat?: number };
+/** The last moment at which the worker looked for work. */
+export const beat = () => g.__beat ?? null;
 export function kick() {
-  if (process.env.JOBS === 'manual' || g.__busy) return;
+  if (process.env.JOBS === 'manual') return;
+  g.__beat = Date.now();
+  if (g.__busy) return;
   g.__busy = true;
   runJobs().catch((e) => console.error('[jobs]', e.message)).finally(() => { g.__busy = false; });
 }

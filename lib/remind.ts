@@ -13,7 +13,7 @@ async function find() {
     if (!(await one('select pg_try_advisory_xact_lock(7003) as ok', [], db))!.ok) return;
     const s = await getSettings(db), r = s.reminders;
     if (!r.enabled) return;
-    const users = await q('select id, name, role, portfolio from users order by name', [], db), away = await activeAbsences(db);
+    const users = await q('select id, name, role, portfolio from users where active order by name', [], db), away = await activeAbsences(db);
     const rows = await q('select * from tenders where stage <> all($1)', [CLOSED], db);
     const name = (u: Row) => { const a = away.find((x) => x.user_id === u.id); return a ? `${a.stand_in} (for ${u.name})` : u.name; };
     const names = (f: (u: Row) => boolean) => users.filter(f).map(name).join(', ') || 'Nobody has this right. Check Settings';

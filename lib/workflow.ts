@@ -153,7 +153,7 @@ export async function act(user: User, tenderId: string, a: Action) {
         break;
       }
       case 'assign': {
-        const u = a.userId ? await one('select name from users where id = $1', [a.userId], db) : null;
+        const u = a.userId ? await one('select name from users where id = $1 and active', [a.userId], db) : null;
         if (a.userId && !u) throw badRequest('This person does not exist.');
         await q('update tenders set responsible_id = $2 where id = $1', [t.id, a.userId], db);
         name = 'Responsible person changed'; detail = { to: u?.name ?? 'Nobody' };

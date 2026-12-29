@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Quick } from './quick';
 
@@ -18,10 +18,12 @@ export async function send(url: string, data?: unknown, method = 'POST') {
 export const Fail = ({ text }: { text?: string }) => <div role="alert">{text ? <p className="note bad">{text}</p> : null}</div>;
 
 const ICON: Record<string, string> = {
-  '/': 'M4 5h16v15H4zM4 10h16M8 3v4M16 3v4', '/register': 'M4 5h16v14H4zM4 10h16M4 14.500h16M10 10v9',
+  '/': 'M4 11l8-6.500 8 6.500M6 9.500V20h12V9.500M10 20v-5h4v5', '/register': 'M4 5h16v14H4zM4 10h16M4 14.500h16M10 10v9',
   '/overview': 'M4 20h16M6 20v-6M12 20V4M18 20v-10',
   '/inbox': 'M4 5h16v14H4zM4 14h4.500l1.500 2.500h4l1.500-2.500H20',
   '/agents': 'M12 3v4M7 7h10v9H7zM10 11v1.500M14 11v1.500M4 10v4M20 10v4M9 16v4M15 16v4',
+  '/approvals': 'M12 3.500l7 3v5c0 4.500-3 7.500-7 9-4-1.500-7-4.500-7-9v-5zM8.800 12l2.200 2.200 4.200-4.400', '/calendar': 'M4 5.500h16V20H4zM4 10h16M8 3v4M16 3v4M8 14h2M14 14h2', '/users': 'M9 11a3.500 3.500 0 100-7 3.500 3.500 0 000 7zM3 20c0-3.500 2.500-6 6-6s6 2.500 6 6M16 4.500a3.500 3.500 0 010 6M17.500 14.500c2.200.800 3.500 2.900 3.500 5.500',
+  '/audit': 'M6 3.500h9l3 3v14H6zM9 10h6M9 13.500h6M9 17h4', '/system': 'M3 12h4l2.500-6 4 12 2.500-6h5',
   '/evals': 'M6 3.500h12v17H6zM9 9l1.500 1.500L13 8M9 15h6',
   '/team': 'M12 7v5l3 2M12 3.500a8.500 8.500 0 100 17 8.500 8.500 0 000-17',
   '/assistant': 'M4 5h16v11H11l-4 4v-4H4z', '/settings': 'M4 8h9M17 8h3M4 16h3M11 16h9M15 6v4M9 14v4',
@@ -80,19 +82,20 @@ function Theme() {
   return <button className="icon-btn" title={label} aria-label={label} onClick={() => { remember('theme', dark ? 'light' : 'dark'); setDark(!dark); }}><Icon d={dark ? 'M12 7.500a4.500 4.500 0 100 9 4.500 4.500 0 000-9M12 2.500v1.500M12 20v1.500M2.500 12H4M20 12h1.500M5.300 5.300l1 1M17.700 17.700l1 1M5.300 18.700l1-1M17.700 6.300l1-1' : 'M20 14.500A8 8 0 119.500 4 6.500 6.500 0 0020 14.500z'} /></button>;
 }
 /** The frame of every page: menu on the left, search and personal controls on top. */
-export function Frame({ name, role, admin, inbox, children }: { name: string; role: string; admin: boolean; inbox: boolean; children: React.ReactNode }) {
+export function Frame({ name, role, admin, inbox, budget, children }: { name: string; role: string; admin: boolean; inbox: boolean; budget: 'near' | 'over' | null; children: React.ReactNode }) {
   const { unread, news, close } = useMail(inbox), path = usePathname(), me = useRef<HTMLDetailsElement>(null);
-  const main = [['/', 'Home'], ...(inbox ? [['/inbox', 'Inbox']] : []), ['/register', 'Tenders'], ['/assistant', 'Assistant']], more = [['/overview', 'Overview'], ['/team', 'Reminders'], ['/agents', 'Agents'], ...(admin ? [['/evals', 'Evals and prompts'], ['/settings', 'Settings']] : [])];
+  const groups: [string, [string, string][]][] = [['', [['/', 'Home'], ...(inbox ? [['/inbox', 'Inbox'] as [string, string]] : []), ['/register', 'Tenders'], ['/assistant', 'Assistant']]], ['Decide', [['/approvals', 'Approvals'], ['/overview', 'Overview']]], ['Plan', [['/calendar', 'Calendar'], ['/team', 'Reminders']]],
+    ['AI', [['/agents', 'Agents'], ...(admin ? [['/evals', 'Evals and prompts'] as [string, string]] : [])]], ...(admin ? [['Admin', [['/users', 'Users'], ['/audit', 'Audit log'], ['/system', 'System health'], ['/settings', 'Settings']]] as [string, [string, string][]]] : [])];
   useEffect(() => { const f = (e: Event) => { if (me.current?.open && !me.current.contains(e.target as globalThis.Node)) me.current.open = false; }; addEventListener('pointerdown', f); return () => removeEventListener('pointerdown', f); }, []);
   const count = unread > 0 && <b className="count" aria-label={`${unread} not opened`}>{unread > 99 ? '99+' : unread}</b>;
   const item = ([h, l]: string[]) => <Link key={h} href={h} title={l} aria-current={path === h || (h === '/register' && path.startsWith('/tenders/')) ? 'page' : undefined}><Icon d={ICON[h]} /><span>{l}</span>{h === '/inbox' && count}</Link>;
   return <div className="shell">
     <div role="status" className="toast-area">{news && path !== '/inbox' && <div className="toast"><div><strong>{news.review ? 'An email needs your help' : news.count > 1 ? `${news.count} tenders in a new email` : 'New tender email'}</strong><div>{news.subject}</div>{news.advice && <div className="small">AI advice: {news.advice}</div>}</div><Link className="btn" href={`/inbox?mail=${news.id}`} onClick={close}>Open</Link><button className="link" onClick={close}>Close</button></div>}</div>
     <aside className="side"><div className="side-head"><div className="brand">Tender Buddy 2.7</div><button className="icon-btn fold" title="Make the menu narrow or wide" aria-label="Make the menu narrow or wide" onClick={() => remember('rail', document.documentElement.dataset.rail === 'on' ? 'off' : 'on')}><Icon d="M4 5h16v14H4zM9.500 5v14" /></button></div>
-      <nav className="menu" aria-label="Main">{main.map(item)}<h2>More</h2>{more.map(item)}</nav></aside>
-    <div className="body"><header className="top"><Quick pages={[...main, ...more] as [string, string][]} /><span className="gap" />
+      <nav className="menu" aria-label="Main">{groups.map(([name, items]) => <Fragment key={name}>{name && <h2>{name}</h2>}{items.map(item)}</Fragment>)}</nav></aside>
+    <div className="body"><header className="top"><Quick pages={groups.flatMap(([, items]) => items)} /><span className="gap" />
       {inbox && <Link className="icon-btn" href="/inbox" aria-label={unread ? `Inbox, ${unread} not opened` : 'Inbox'}><Icon d="M6 10a6 6 0 0112 0c0 5 2 6.500 2 6.500H4S6 15 6 10zM10 19.500a2.200 2.200 0 004 0" />{count}</Link>}<Theme /><Present />
-      <details className="me" ref={me}><summary><span className="face" aria-hidden="true">{name.split(' ').map((x) => x[0]).join('').slice(0, 2)}</span><span>{name}</span></summary><div><div><strong>{name}</strong><div className="soft small">{role}</div></div><button onClick={() => send('/api/logout').finally(() => { location.href = '/login'; })}>Sign out</button></div></details></header>
-      <main>{children}</main></div>
+      <details className="me" ref={me}><summary><span className="face" aria-hidden="true">{name.split(' ').map((x) => x[0]).join('').slice(0, 2)}</span><span>{name}</span></summary><div><div><strong>{name}</strong><div className="soft small">{role}</div></div><Link href="/password">Change password</Link><button onClick={() => send('/api/logout').finally(() => { location.href = '/login'; })}>Sign out</button></div></details></header>
+      <main>{budget === 'over' && <p className="note warn wide-note">The AI budget for this month is used up. New files and assessments wait, and nothing is lost.{admin && <> <Link href="/system">Raise it under System health</Link></>}</p>}{budget === 'near' && admin && <p className="note wide-note">More than 80% of this month&apos;s AI budget is used. <Link href="/system">Open System health</Link></p>}{children}</main></div>
   </div>;
 }

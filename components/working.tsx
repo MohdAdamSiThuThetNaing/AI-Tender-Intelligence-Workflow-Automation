@@ -29,7 +29,7 @@ export function Progress({ w, title, children }: { w: Omit<Work, 'id' | 'name' |
   return <div className={`work ${run ? 'run' : ''} ${w.at === 'ready' ? 'ok' : ''}`}>
     <div className="row between"><strong className="work-name">{title}</strong>{run && <Clock seconds={w.seconds} usual={w.usual} />}</div>
     <ol className="work-steps">{STEPS.map((s, i) => <li key={s} className={i < at ? 'past' : i === at ? (stop ? 'stop' : 'now') : ''} aria-current={i === at ? 'step' : undefined}><i aria-hidden="true" />{s}{i < at && <span className="sr"> (done)</span>}</li>)}</ol>
-    <p className="small" role="status">{w.paused ? 'This agent is paused. An administrator can turn it on under Agents.' : SAY[w.at]}{!w.paused && w.note && `. ${plain(w.note)}${w.at === 'failed' ? '' : ' The system tries again by itself.'}`}</p>{children}</div>;
+    <p className="small" role="status">{w.paused ? 'This agent is paused, or the AI budget is used up. An administrator can change this. Nothing is lost.' : SAY[w.at]}{!w.paused && w.note && `. ${plain(w.note)}${w.at === 'failed' ? '' : ' The system tries again by itself.'}`}</p>{children}</div>;
 }
 export function Working({ items }: { items: Work[] }) {
   const running = items.some((w) => !w.paused && ['waiting', 'reading', 'assessing'].includes(w.at));

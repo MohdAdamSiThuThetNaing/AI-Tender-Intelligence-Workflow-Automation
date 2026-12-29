@@ -8,13 +8,14 @@ export const tokenOf = (req: Request) => req.headers.get('cookie')?.match(new Re
 type Ctx = { req: Request; user: User; params: Record<string, string>; url: URL };
 
 /** Every API route goes through here: session, same-origin check, permission, and safe error messages. */
-export function api(needs: Permission | null, fn: (c: Ctx) => Promise<unknown>) {
+export function api(needs: Permission | null, fn: (c: Ctx) => Promise<unknown>, beforeNewPassword = false) {
   return async (req: Request, ctx?: { params: Promise<any> }) => {
     try {
       const url = new URL(req.url);
       if (req.method !== 'GET') sameOrigin(req);
       const user = await userFromToken(tokenOf(req));
       if (!user) throw new AppError(401, 'Please sign in.', 'unauthenticated');
+      if (user.mustChange && !beforeNewPassword) throw new AppError(403, 'Choose your own password first.', 'password');
       if (needs) await require_(user, needs);
       const out = await fn({ req, user, url, params: (await ctx?.params) ?? {} });
       if (req.method !== 'GET') kick();

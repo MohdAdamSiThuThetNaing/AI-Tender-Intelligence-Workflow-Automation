@@ -18,7 +18,7 @@ export async function tenderDetail(user: User, id: string) {
     q('select c.*, d.filename from changes c left join documents d on d.id = c.document_id where c.tender_id = $1 order by c.created_at desc', p),
     q('select * from packages where tender_id = $1', p),
     q('select id, at, actor, action, detail from audit_log where tender_id = $1 order by id desc limit 200', p),
-    q('select id, name, role from users order by name'),
+    q('select id, name, role from users where active or id = (select responsible_id from tenders where id = $1) or id in (select owner_id from requirements where tender_id = $1) order by name', p),
     one('select s.*, u.name as person from submissions s join users u on u.id = s.user_id where tender_id = $1', p),
     one('select o.*, u.name as person from outcomes o join users u on u.id = o.user_id where tender_id = $1', p),
     one(`select count(*)::int as n from jobs where status in ('queued','running') and type <> all($2::text[]) and attempts < 2 and (payload->>'id' = $1::text or payload->>'id' in (select id::text from intakes where target_tender_id = $1::uuid))`, [t.id, paused]),

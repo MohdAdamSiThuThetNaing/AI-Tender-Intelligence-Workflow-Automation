@@ -1,4 +1,4 @@
-import { isPaused, track } from '../agents/run';
+import { isPaused, track, whyPaused } from '../agents/run';
 import { AGENTS } from '../agents/registry';
 import { analystPrompt } from '../agents/analyst/prompt';
 import { assistantPrompt } from '../agents/assistant/prompt';
@@ -35,7 +35,7 @@ export async function lookForWork() {
 const lastGood = async (agent: Learner): Promise<Date | null> => (await one(`select max(created_at) as at from improvements where agent = $1 and status <> 'failed'`, [agent]))!.at;
 export async function requestCheck(user: User, agent: Learner) {
   if (!process.env.GEMINI_API_KEY) throw conflict('This needs AI. Without AI there is no prompt to improve.');
-  if (await isPaused('improver')) throw conflict('The Improvement Agent is paused. Turn it on under Agents.');
+  if (await isPaused('improver')) throw conflict(await whyPaused('improver'));
   const open = await one(`select status from improvements where agent = $1 and status in ('queued','running','ready')`, [agent]);
   if (open) throw conflict(open.status === 'ready' ? 'A suggestion for this agent is waiting. Approve or reject it first.' : 'This agent is already being checked.');
   await q('insert into improvements (agent, asked_by) values ($1,$2) on conflict do nothing', [agent, user.id]);

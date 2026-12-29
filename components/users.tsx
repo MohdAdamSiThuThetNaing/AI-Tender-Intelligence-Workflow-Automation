@@ -1,0 +1,27 @@
+'use client';
+import { useEffect, useRef, useState } from 'react';
+import { Fail, send } from './ui';
+const when = (d: string | null) => (d ? new Date(d).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Never');
+type Opt = { roles: [string, string][]; portfolios: string[] };
+const Fields = ({ u, roles, portfolios, own }: Opt & { u?: any; own?: boolean }) => { const [role, setRole] = useState(u?.role ?? 'reviewer'); return <>
+  <label>Name<input name="name" required minLength={2} maxLength={100} defaultValue={u?.name} autoComplete="off" /></label>
+  <label>Role<select name="role" value={role} disabled={own} onChange={(e) => setRole(e.target.value)}>{roles.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>{own && <span className="small soft" style={{ fontWeight: 400 }}>Another administrator can change your role.</span>}</label>
+  {role === 'portfolio_leader' && <label>Portfolio<select name="portfolio" defaultValue={u?.portfolio ?? ''}><option value="">All portfolios</option>{portfolios.map((p) => <option key={p}>{p}</option>)}</select></label>}</>; };
+const read = (f: HTMLFormElement, role?: string) => { const x = Object.fromEntries(new FormData(f)) as any; return { ...x, role: x.role ?? role, portfolio: x.portfolio || null }; };
+
+export function UsersView({ initial, me, roles, portfolios }: Opt & { initial: any[]; me: string }) {
+  const [list, setList] = useState(initial), [add, setAdd] = useState(false), [edit, setEdit] = useState(''), [ask, setAsk] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [secret, setSecret] = useState<{ email: string; password: string } | null>(null), [said, setSaid] = useState('');
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => { if (secret) box.current?.focus(); }, [secret]);
+  const act = async (a: any, done = '', email?: string) => { setBusy(true); setErr(''); setSaid(''); try { const r = await send('/api/users', a); setSecret(r.password ? { email: email!, password: r.password } : null); setSaid(done); setList((await send('/api/users', undefined, 'GET')).users); setAdd(false); setEdit(''); setAsk(''); } catch (e: any) { setErr(e.message); } finally { setBusy(false); } };
+  const label = Object.fromEntries(roles);
+  return <><div className="row between"><div className="stack"><h1>Users</h1><p className="lede">{list.filter((u) => u.active).length} people can sign in.</p></div>{!add && <button className="main" onClick={() => { setAdd(true); setErr(''); }}>Add a person</button>}</div>
+    {secret && <section className="card now" ref={box} tabIndex={-1}><h2>Password for {secret.email}</h2><p className="secret">{secret.password}</p><p>Give it to the person in a safe way. It is shown only once, and the person must choose an own password at the first sign-in.</p><button style={{ justifySelf: 'start' }} onClick={() => setSecret(null)}>I have passed it on</button></section>}
+    {said && <p className="note" role="status">{said}</p>}<Fail text={err} />
+    {add && <section className="card"><h2>Add a person</h2><form className="form" onSubmit={(e) => { e.preventDefault(); const x = read(e.currentTarget); act({ action: 'add', ...x }, '', x.email); }}><label>Email<input name="email" type="email" required autoComplete="off" /></label><Fields roles={roles} portfolios={portfolios} /><div className="wide row"><button className="main" disabled={busy}>Add</button><button type="button" onClick={() => setAdd(false)}>Cancel</button></div></form></section>}
+    <section className="card"><ul className="list">{list.map((u) => <li key={u.id} className="stack"><div className="user-row"><div><strong>{u.name}</strong>{u.id === me && <span className="soft"> (you)</span>} {!u.active && <span className="tag">Switched off</span>}{u.active && u.must_change && <span className="tag warn">Has not chosen a password yet</span>}<div className="small soft">{u.email}</div></div>
+        <div>{label[u.role]}{u.portfolio && `, ${u.portfolio}`}<div className="small soft">Last sign-in: {when(u.last_login_at)}</div></div>
+        <div className="row">{u.active && <button disabled={busy} onClick={() => { setEdit(edit === u.id ? '' : u.id); setAsk(''); }}>Edit</button>}{u.id !== me && (u.active ? <button disabled={busy} onClick={() => { setAsk(ask === u.id ? '' : u.id); setEdit(''); }}>More</button> : <button disabled={busy} onClick={() => act({ action: 'switch', id: u.id, active: true }, `${u.name} can sign in again.`)}>Switch on</button>)}</div></div>
+      {edit === u.id && <form className="form" onSubmit={(e) => { e.preventDefault(); act({ action: 'edit', id: u.id, ...read(e.currentTarget, u.role) }, 'Saved.'); }}><Fields u={u} roles={roles} portfolios={portfolios} own={u.id === me} /><div className="wide row"><button className="main" disabled={busy}>Save</button><button type="button" onClick={() => setEdit('')}>Cancel</button></div></form>}
+      {ask === u.id && <div className="note stack"><p>Switching off signs {u.name} out at once. The history of what this person did stays.{u.open > 0 && ` ${u.name} is responsible for ${u.open} open tender${u.open === 1 ? '' : 's'}. Choose another person there.`}</p><div className="row"><button disabled={busy} onClick={() => act({ action: 'reset', id: u.id }, '', u.email)}>Make a new password</button><button className="danger" disabled={busy} onClick={() => act({ action: 'switch', id: u.id, active: false }, `${u.name} can no longer sign in.`)}>Switch off this account</button></div></div>}</li>)}</ul></section></>;
+}

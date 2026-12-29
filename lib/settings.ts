@@ -51,6 +51,7 @@ export const SCHEMAS = {
   }),
   reminders: z.object({ enabled: z.boolean(), firstHours: z.number().min(1).max(720), secondHours: z.number().min(1).max(1440), closingDays: z.number().min(0).max(30) }).refine((r) => r.secondHours > r.firstHours, 'The second reminder must come after the first.'),
   bidding: z.object({ hourlyRate: z.number().min(0).max(10_000), currency: z.string().trim().regex(/^[A-Z]{3}$/, 'Write the currency with three letters, for example AUD.') }),
+  budget: z.object({ monthlyLimit: z.number().min(0).max(1_000_000), inputPrice: z.number().min(0).max(1000), outputPrice: z.number().min(0).max(1000) }), // in US dollars, prices for a million tokens
   general: z.object({
     defaultTimezone: z.string().refine((t) => { try { new Intl.DateTimeFormat('en', { timeZone: t }); return true; } catch { return false; } }, 'Unknown timezone.'),
     simulateOutage: z.boolean(),
@@ -67,6 +68,7 @@ export const DEFAULTS: Settings = {
   reminders: { enabled: true, firstHours: 24, secondHours: 48, closingDays: 3 },
   bidding: { hourlyRate: 0, currency: 'AUD' },
   agents: { watcher: { enabled: true, model: '' }, analyst: { enabled: true, model: '' }, assistant: { enabled: true, model: '' }, improver: { enabled: true, model: '' } },
+  budget: { monthlyLimit: 0, inputPrice: 1.5, outputPrice: 9 },
   lessons: { watcher: NONE, analyst: NONE, assistant: NONE },
   permissions: {
     'tender.create': ['administrator', 'portfolio_leader', 'tender_coordinator'],

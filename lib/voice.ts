@@ -1,4 +1,4 @@
-import { agentAi, isPaused, track } from './agents/run';
+import { agentAi, isPaused, track, whyPaused } from './agents/run';
 import type { User } from './auth';
 import { badRequest, conflict } from './errors';
 import { listTenders } from './register';
@@ -21,7 +21,7 @@ export function checkWav(b: Buffer) {
 
 /** Turns a spoken question into text. The recording is only in memory and is never saved. */
 export async function transcribe(user: User, audio: Buffer) {
-  if (await isPaused('assistant')) throw conflict('The Tender Assistant is paused. An administrator can turn it on under Agents.');
+  if (await isPaused('assistant')) throw conflict(await whyPaused('assistant'));
   const p = agentAi('assistant', await getSettings());
   if (!p.transcribe) throw conflict('Asking by voice needs AI. Type your question instead.');
   const seconds = checkWav(audio);

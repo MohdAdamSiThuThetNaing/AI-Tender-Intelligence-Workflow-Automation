@@ -39,6 +39,10 @@ Status codes: 400 invalid input, 401 not signed in, 403 role not allowed, 404 no
 | POST `/api/assistant/feedback` | `{"question","answer","good","note"?,"agent"?,"tenderId"?}`. A note is needed when `good` is false | signed in |
 | GET `/api/improve` | Checks, suggestions, lessons and versions | `settings.manage` |
 | POST `/api/improve` | `{"action":"check","agent"}`, `{"action":"approve","id"}`, `{"action":"reject","id","note"}` or `{"action":"use","agent","version"}` | `settings.manage` |
+| GET, POST `/api/users` | POST `{"action":"add","email","name","role","portfolio"}`, `"edit"`, `"switch"` with `active`, or `"reset"`. `add` and `reset` return a first password once | `settings.manage` |
+| POST `/api/password` | `{"current","next"}`. Until a first password is changed, every other call returns 403 with the code `password` | signed in |
+| GET `/api/audit` | Audit log as Excel. Filters: `person`, `action`, `tender`, `from`, `to` | `settings.manage` |
+| GET, POST `/api/system` | Health, failed work and AI cost. POST `{"action":"retry","id"?}` | `settings.manage` |
 | GET, PUT `/api/settings` | PUT `{"key","value"}` | `settings.manage` |
 
 ## Actions
