@@ -25,8 +25,8 @@ export async function reset() {
   for (const who of ['admin', 'leader', 'coordinator', 'pm', 'reviewer', 'executive']) cookies[who] = `${COOKIE}=${(await login(`${who}@example.test`, 'test-password-1')).token}`;
 }
 /** Calls a real API route handler as one of the demo users. */
-export async function http(who: string | null, handler: any, o: { json?: unknown; form?: FormData; id?: string; query?: string; method?: string; headers?: Record<string, string> } = {}) {
-  const req = new Request(`http://localhost:3100/api${o.query ?? ''}`, { method: o.method ?? (o.json || o.form ? 'POST' : 'GET'), headers: { ...(who ? { cookie: cookies[who] } : {}), ...o.headers }, body: o.form ?? (o.json ? JSON.stringify(o.json) : undefined) });
+export async function http(who: string | null, handler: any, o: { json?: unknown; form?: FormData; raw?: Uint8Array; id?: string; query?: string; method?: string; headers?: Record<string, string> } = {}) {
+  const req = new Request(`http://localhost:3100/api${o.query ?? ''}`, { method: o.method ?? (o.json || o.form || o.raw ? 'POST' : 'GET'), headers: { ...(who ? { cookie: cookies[who] } : {}), ...o.headers }, body: (o.raw as BodyInit) ?? o.form ?? (o.json ? JSON.stringify(o.json) : undefined) });
   const res: Response = await handler(req, { params: Promise.resolve({ id: o.id }) });
   const type = res.headers.get('content-type') ?? '';
   return { status: res.status, data: type.includes('json') && !res.headers.get('content-disposition') ? await res.json() : Buffer.from(await res.arrayBuffer()) } as { status: number; data: any };

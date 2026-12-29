@@ -48,4 +48,6 @@ export interface AiProvider {
   judge(i: { tender: object; requirements: { id: string; text: string; mandatory: boolean }[]; profile: any }): Promise<Judgement>;
   answer?(i: { question: string; history: { role: string; text: string }[]; sources: Source[]; today: string }): Promise<Answer>;
   ocr?(pdf: Buffer): Promise<string>;
+  /** Writes down a spoken question. The names help to spell tender titles and codes. */
+  transcribe?(wav: Buffer, names: string[]): Promise<string>;
 }

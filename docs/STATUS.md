@@ -24,6 +24,7 @@ Prices were checked on 24 December 2026. The Flash-Lite price comes from Google'
 - Compliance matrix, checklist, internal deadlines, proposal handover and project handover
 - Overview page and presentation mode for the board
 - Assistant that respects permissions and shows its sources
+- Asking by voice, up to 60 seconds. The app does not save the recording. Tested with a stand-in AI service
 - Inbox: a tender watcher for a Microsoft 365 mailbox (Microsoft Graph) or a simulated mailbox
 - Addendum summary, reminders, stand-ins, calendar files and cost to bid
 - Three agents with their own prompt, model, switch, test and work list

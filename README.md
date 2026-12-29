@@ -139,7 +139,7 @@ The names in the table are the default roles. An administrator can change who ma
 - **Overview for the board:** closing dates ahead, open tenders by stage, AI advice, results, and the latest human decisions beside the AI advice. All numbers come from the register. **Present** opens any page in full screen with larger text, and the arrow keys show the overview one part at a time.
 - **Search or ask:** Command K (or Ctrl K) finds a tender or passes a question to the assistant, from any page.
 - **Today:** a line of coming closing dates, and the path of each tender through the seven stages.
-- **Assistant:** answers questions about one tender or the whole register, shows its sources and respects permissions.
+- **Assistant:** answers questions about one tender or the whole register, shows its sources and respects permissions. Ask by typing or by voice: the app writes down the question, then answers it in text. Voice needs AI and a microphone.
 
 ## Technology
 

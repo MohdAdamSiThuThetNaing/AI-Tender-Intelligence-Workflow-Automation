@@ -34,6 +34,7 @@ Status codes: 400 invalid input, 401 not signed in, 403 role not allowed, 404 no
 | GET `/api/register/export` | Register as Excel | signed in |
 | POST `/api/register/import` | Excel file in the form field `file` | `register.sync` |
 | POST `/api/assistant` | `{"question","tenderId"?,"history"?}` returns `answer`, `sources`, `provider`, `unsupported` | signed in |
+| POST `/api/assistant/voice` | The body is a WAV recording (16 kHz, 16-bit, one channel, up to 60 seconds). Returns `text`. The recording is not saved | signed in |
 | GET, PUT `/api/settings` | PUT `{"key","value"}` | `settings.manage` |
 
 ## Actions

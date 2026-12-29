@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { plain } from '@/lib/label';
 import { Fail, send } from './ui';
+import { MicButton, useVoice, VoiceBar } from './voice';
 type M = { role: 'user' | 'assistant'; text: string; sources?: any[]; provider?: string; unsupported?: boolean };
 export function Chat({ tenderId, suggestions, provider, isAi }: { tenderId?: string; suggestions: string[]; provider?: string; isAi?: boolean }) {
   const [ms, setMs] = useState<M[]>([]), [text, setText] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState('');
@@ -12,6 +13,7 @@ export function Chat({ tenderId, suggestions, provider, isAi }: { tenderId?: str
     setMs([...ms, { role: 'user', text: question }]); setText(''); setBusy(true); setErr('');
     try { const r = await send('/api/assistant', { question, tenderId, history }); setMs((m) => [...m, { role: 'assistant', text: r.answer, ...r }]); } catch (e: any) { setErr(e.message); setText(question); setMs((m) => m.slice(0, -1)); } finally { setBusy(false); }
   };
+  const voice = useVoice((t) => latest.current(t), setErr);
   // A question that was typed in "Search or ask".
   const latest = useRef(go); latest.current = go;
   useEffect(() => { if (tenderId) return; const f = () => { const x = sessionStorage.getItem('ask'); if (x) { sessionStorage.removeItem('ask'); latest.current(x); } }; f(); addEventListener('ask', f); return () => removeEventListener('ask', f); }, [tenderId]);
@@ -22,7 +24,7 @@ export function Chat({ tenderId, suggestions, provider, isAi }: { tenderId?: str
       {busy && <p className="soft">Looking through the register and documents…</p>}</div>
     {!ms.length && <div className="row">{suggestions.map((s) => <button key={s} onClick={() => go(s)} style={{ textAlign: 'left' }}>{s}</button>)}</div>}
     <Fail text={err} />
-    <form className="row" style={{ flexWrap: 'nowrap' }} onSubmit={(e) => { e.preventDefault(); go(text); }}><label className="sr" htmlFor="q">Your question</label><input id="q" value={text} onChange={(e) => setText(e.target.value)} placeholder="Ask a question" /><button className="main" disabled={busy}>Ask</button></form>
-    {provider && <p className="small soft">Answers use only tenders that you are allowed to see. Check the sources before you act on an answer.</p>}
+    {voice.state !== 'off' ? <VoiceBar v={voice} /> : <form className="row" style={{ flexWrap: 'nowrap' }} onSubmit={(e) => { e.preventDefault(); go(text); }}><label className="sr" htmlFor="q">Your question</label><input id="q" value={text} onChange={(e) => setText(e.target.value)} placeholder={isAi ? 'Ask a question, or press the microphone' : 'Ask a question'} />{isAi && <MicButton v={voice} disabled={busy} />}<button className="main" disabled={busy}>Ask</button></form>}
+    {provider && <p className="small soft">Answers use only tenders that you are allowed to see. Check the sources before you act on an answer.{isAi && ' A spoken question is sent to the AI service to be written down. This app does not save the recording.'}</p>}
   </div>;
 }
