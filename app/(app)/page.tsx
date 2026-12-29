@@ -4,7 +4,10 @@ import { AddTender, Inbox } from '@/components/today';
 import { PagedList } from '@/components/pager';
 import { AskBar, Hello } from '@/components/home';
 import { Ribbon } from '@/components/ribbon';
+import { Refresh, Working } from '@/components/working';
+import { isPaused } from '@/lib/agents/run';
 import { can, visibility } from '@/lib/auth';
+import { progress } from '@/lib/progress';
 import { q, type Row } from '@/lib/db';
 import { requireUser } from '@/lib/session';
 import { fmtClosing } from '@/lib/text';
@@ -27,11 +30,12 @@ export default async function Page() {
   const { mine, others, soon } = await todayList(u);
   const v = await visibility(u);
   // Results that point to a tender this user may not see are left out.
-  const inbox = add ? await q(`select id, filename, status, category, reason, provider, result, error, created_at from intakes i
+  const inbox = add ? await q(`select id, filename, status, category, reason, provider, result, error, created_at, updated_at from intakes i
     where (status in ('queued','processing','needs_review','failed') or (status = 'done' and updated_at > now() - interval '1 day'))
     and not exists (select 1 from jsonb_array_elements(i.result) r join tenders t on t.id = (r->>'tenderId')::uuid where (${v.sql}) is not true)
     order by (status in ('needs_review','failed')) desc, created_at desc limit 12`, [v.param]) : [];
   const tenders = add ? await q(`select t.id, t.code, t.title from tenders t where ${v.sql} order by created_at desc limit 300`, [v.param]) : [];
+  const work = await progress(inbox), first = !(await isPaused('analyst')) && [...mine, ...others].some((t) => t.stage === 'identified');
   const files = inbox.filter((i) => ['needs_review', 'failed'].includes(i.status)).length;
   const count = [mine.length && `${mine.length} tender${mine.length === 1 ? '' : 's'}`, files && `${files} file${files === 1 ? '' : 's'}`].filter(Boolean).join(' and ');
   const pins = [...mine, ...others].filter((t) => t.days !== null && t.days >= 0 && t.days <= 60 && t.stage !== 'awaiting').sort((a, b) => a.days - b.days)
@@ -40,6 +44,8 @@ export default async function Page() {
   return <>
     <Hello name={u.name.split(' ')[0]} text={count ? `${count} need${mine.length + files === 1 ? 's' : ''} you today.` : 'You are up to date.'} />
     <AskBar />
+    <Refresh on={first} />
+    <Working items={work} />
     {pins.length > 0 && <Ribbon later={[...mine, ...others].filter((t) => t.days > 60 && t.stage !== 'awaiting').length} pins={pins} ticks={ticks} span={span} />}
     <div className="cols">
       <div className="stack" style={{ gap: 20 }}>

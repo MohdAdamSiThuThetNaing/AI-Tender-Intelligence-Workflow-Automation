@@ -48,7 +48,7 @@ export async function runJobs(max = 100) {
   return n;
 }
 
-const g = globalThis as typeof globalThis & { __worker?: NodeJS.Timeout; __busy?: boolean; __watcher?: NodeJS.Timeout; __mail?: boolean };
+const g = globalThis as typeof globalThis & { __worker?: NodeJS.Timeout; __busy?: boolean; __watcher?: NodeJS.Timeout; __mail?: boolean; __reminders?: NodeJS.Timeout };
 export function kick() {
   if (process.env.JOBS === 'manual' || g.__busy) return;
   g.__busy = true;
@@ -60,4 +60,7 @@ export function watchMail() {
   g.__mail = true;
   import('./mail/watch').then((m) => m.checkMail()).then((n) => { if (n) kick(); }).catch((e) => console.error('[mail]', e.message)).finally(() => { g.__mail = false; });
 }
-export function startWorker() { if (!g.__worker) g.__worker = setInterval(kick, 2000); if (!g.__watcher) g.__watcher = setInterval(watchMail, 3000); }
+export function startWorker() { if (!g.__worker) g.__worker = setInterval(kick, 2000); if (!g.__watcher) g.__watcher = setInterval(watchMail, 3000);
+  if (!g.__reminders) g.__reminders = setInterval(remind, 60_000); }
+/** Looks once a minute for decisions and dates that need a reminder. */
+function remind() { if (process.env.JOBS !== 'manual') import('./remind').then((m) => m.checkReminders()).catch((e) => console.error('[reminders]', e.message)); }

@@ -106,6 +106,17 @@ async function applyFacts(db: Db, t: Row, facts: Facts, ids: Map<string, string>
   return note;
 }
 
+/** Writes down what this addendum changed. All rows of one transaction carry the same time, which tells them apart from older ones. */
+async function noteAddendum(db: Db, t: Row, filename: string) {
+  const changes = await q(`select field, old_value as old, new_value as new, quote, status from changes where tender_id = $1 and created_at = now() and origin = 'addendum' and field <> 'requirements'`, [t.id], db);
+  const reqs = await q('select id, text, mandatory, created_at = now() as fresh from requirements where tender_id = $1', [t.id], db);
+  const added = reqs.filter((r) => r.fresh).map(({ id, text, mandatory }) => ({ id, text, mandatory }));
+  const recheck = reqs.filter((r) => !r.fresh).flatMap((r) => { const near = added.find((n) => similar(n.text, r.text) > 0.55); return near ? [{ id: r.id, text: r.text, because: near.text }] : []; });
+  const lists = (await one('select lists from tenders where id = $1', [t.id], db))!.lists;
+  const items = LISTS.flatMap((l) => (lists[l] ?? []).slice((t.lists[l] ?? []).length).map((x: any) => ({ list: l, text: x.text })));
+  await q('insert into addenda (tender_id, filename, changes, added, recheck, items, after_go) values ($1,$2,$3,$4,$5,$6,$7)', [t.id, filename, JSON.stringify(changes), JSON.stringify(added), JSON.stringify(recheck), JSON.stringify(items), t.formal_decision === 'go'], db);
+}
+
 async function attach(db: Db, tenderId: string, docs: Doc[], kind: string, userId: string | null) {
   const ids = new Map<string, string>();
   let added = 0;
@@ -136,6 +147,7 @@ async function route(db: Db, a: Analysis, o: Opportunity, docs: Doc[], intake: R
     if (!added) return { tenderId: t.id, code: t.code, outcome: 'duplicate', note: `Already registered as ${t.code}. ${match.why} Nothing was changed.` };
     if (message) { await enqueue(db, 'sync', t.id); return { tenderId: t.id, code: t.code, outcome: 'linked', note: a.category === 'outcome' ? 'Filed with the tender. Open it to record the result.' : 'Filed with the tender.' }; }
     const note = await applyFacts(db, t, facts, ids, change, s, provider, false);
+    if (change) await noteAddendum(db, t, intake.filename);
     await audit(db, null, change ? 'Addendum applied' : 'Document information added', { tenderId: t.id, detail: { changes: note, reason: match.why } });
     await enqueue(db, 'assess', t.id); await enqueue(db, 'sync', t.id);
     return { tenderId: t.id, code: t.code, outcome: change ? 'updated' : 'duplicate', note: `${change ? 'Updated' : 'Already registered as'} ${t.code}. ${note.length ? `Changes: ${note.join(', ')}.` : 'No details changed.'}` };

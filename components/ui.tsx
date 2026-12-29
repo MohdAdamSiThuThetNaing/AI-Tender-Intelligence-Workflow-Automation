@@ -22,6 +22,7 @@ const ICON: Record<string, string> = {
   '/overview': 'M4 20h16M6 20v-6M12 20V4M18 20v-10',
   '/inbox': 'M4 5h16v14H4zM4 14h4.500l1.500 2.500h4l1.500-2.500H20',
   '/agents': 'M12 3v4M7 7h10v9H7zM10 11v1.500M14 11v1.500M4 10v4M20 10v4M9 16v4M15 16v4',
+  '/team': 'M12 7v5l3 2M12 3.500a8.500 8.500 0 100 17 8.500 8.500 0 000-17',
   '/assistant': 'M4 5h16v11H11l-4 4v-4H4z', '/settings': 'M4 8h9M17 8h3M4 16h3M11 16h9M15 6v4M9 14v4',
 };
 /** For a meeting: full screen, larger text and a narrow menu. It changes only how the pages look. */
@@ -80,7 +81,7 @@ function Theme() {
 /** The frame of every page: menu on the left, search and personal controls on top. */
 export function Frame({ name, role, admin, inbox, children }: { name: string; role: string; admin: boolean; inbox: boolean; children: React.ReactNode }) {
   const { unread, news, close } = useMail(inbox), path = usePathname(), me = useRef<HTMLDetailsElement>(null);
-  const main = [['/', 'Home'], ...(inbox ? [['/inbox', 'Inbox']] : []), ['/register', 'Tenders'], ['/assistant', 'Assistant']], more = [['/overview', 'Overview'], ['/agents', 'Agents'], ...(admin ? [['/settings', 'Settings']] : [])];
+  const main = [['/', 'Home'], ...(inbox ? [['/inbox', 'Inbox']] : []), ['/register', 'Tenders'], ['/assistant', 'Assistant']], more = [['/overview', 'Overview'], ['/team', 'Reminders'], ['/agents', 'Agents'], ...(admin ? [['/settings', 'Settings']] : [])];
   useEffect(() => { const f = (e: Event) => { if (me.current?.open && !me.current.contains(e.target as globalThis.Node)) me.current.open = false; }; addEventListener('pointerdown', f); return () => removeEventListener('pointerdown', f); }, []);
   const count = unread > 0 && <b className="count" aria-label={`${unread} not opened`}>{unread > 99 ? '99+' : unread}</b>;
   const item = ([h, l]: string[]) => <Link key={h} href={h} title={l} aria-current={path === h || (h === '/register' && path.startsWith('/tenders/')) ? 'page' : undefined}><Icon d={ICON[h]} /><span>{l}</span>{h === '/inbox' && count}</Link>;

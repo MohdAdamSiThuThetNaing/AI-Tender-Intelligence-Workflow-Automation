@@ -6,9 +6,11 @@ import { recTone } from '@/lib/tone';
 import { Chat } from './chat';
 import { DateBlock } from './date';
 import { Folder } from './folder';
+import { Addendum, BidCost, StandIn } from './improve';
 import { usePages } from './pager';
 import { Upload } from './today';
 import { Fail, send } from './ui';
+import { Progress } from './working';
 
 const FLOW = [['identified', 'Identified'], ['pursuit', 'Pursuit'], ['administration', 'Preparation'], ['go_no_go', 'Go / No-Go'], ['proposal', 'Proposal'], ['submission', 'Submission'], ['awaiting', 'Awaiting result']] as const;
 const END: Record<string, string> = { won: 'Won', lost: 'Lost', withdrawn: 'Withdrawn', declined: 'Declined' };
@@ -22,11 +24,12 @@ type Run = (a: object) => Promise<boolean>;
 
 const Proof = ({ e }: { e?: any }) => e?.quote ? <details className="small"><summary>Source</summary><blockquote>“{e.quote}”</blockquote><span className="soft">{e.documentId ? <a href={`/api/documents/${e.documentId}`}>{e.filename ?? 'Document'}</a> : e.filename}{e.page ? `, page ${e.page}` : ''}{e.provider ? `. Read by: ${plain(e.provider)}` : ''}</span></details> : null;
 
-export function TenderView({ initial, portfolios, isAi, me }: { initial: any; portfolios: string[]; isAi: boolean; me: { role: string; portfolio: string | null } }) {
+export function TenderView({ initial, portfolios, isAi }: { initial: any; portfolios: string[]; isAi: boolean }) {
   const [d, setD] = useState(initial), [tab, setTab] = useState('Overview'), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [wait, setWait] = useState(false);
   const t = d.tender, can = d.permissions;
   const load = useCallback(async () => { const x = await send(`/api/tenders/${t.id}`, undefined, 'GET').catch(() => null); if (x) { setD(x); if (!x.busy) setWait(false); } }, [t.id]);
-  const working = d.busy || wait;
+  const first = t.stage === 'identified' && !d.analystPaused && d.jobError?.status !== 'failed'; // the first assessment is on its way
+  const working = d.busy || wait || first;
   useEffect(() => { if (!working) return; const i = setInterval(load, 1500); return () => clearInterval(i); }, [working, load]);
   const run: Run = async (a) => {
     setBusy(true); setErr('');
@@ -40,18 +43,20 @@ export function TenderView({ initial, portfolios, isAi, me }: { initial: any; po
   const show = (c: any, v: string | null) => (v === null ? 'empty' : c.field === 'closing' ? fmtClosing({ closing_at: v, closing_has_time: true, timezone: t.timezone }) : v);
 
   return <>
-    <div className="hero"><div className="head"><DateBlock t={t} open={!closed && t.stage !== 'awaiting'} big /><div className="stack"><div className="row"><span className="soft">{t.code}</span>{t.confidential && <span className="tag warn">Confidential</span>}{closed && <span className={`tag ${t.stage === 'won' ? 'good' : ''}`}>{END[t.stage]}</span>}{working && <span className="tag info" role="status">Updating…</span>}</div>
-      <h1>{t.title}</h1><p className="soft">{t.client ?? 'Client not stated'}. Closing: {fmtClosing(t)}</p></div></div>
-    {!closed && <ol className="stages" aria-label="Progress">{FLOW.map(([k, l], i) => <li key={k} className={i < now ? 'past' : i === now ? 'now' : ''} aria-current={i === now ? 'step' : undefined}><i aria-hidden="true">{i < now && <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2.600"><path d="M2 7.500l3.500 3.500L12 3.500" /></svg>}</i>{l}{i < now && <span className="sr"> (done)</span>}{i === now && <small>In progress</small>}</li>)}</ol>}</div>
+    <div className="hero"><div className="head"><DateBlock t={t} open={!closed && t.stage !== 'awaiting'} big /><div className="stack"><div className="row"><span className="soft">{t.code}</span>{t.confidential && <span className="tag warn">Confidential</span>}{closed && <span className={`tag ${t.stage === 'won' ? 'good' : ''}`}>{END[t.stage]}</span>}{working && <span className="tag info" role="status"><i className="spin" aria-hidden="true" />Updating…</span>}</div>
+      <h1>{t.title}</h1><p className="soft">{t.client ?? 'Client not stated'}. Closing: {fmtClosing(t)}</p></div>{!closed && t.stage !== 'awaiting' && t.closing_at && new Date(t.closing_at) > new Date() && <a className="btn cal" href={`/api/calendar?tender=${t.id}`}>Add to calendar</a>}</div>
+    {!closed && <ol className="stages" aria-label="Progress">{FLOW.map(([k, l], i) => <li key={k} className={i < now ? 'past' : i === now ? `now ${first ? 'busy' : ''}` : ''} aria-current={i === now ? 'step' : undefined}><i aria-hidden="true">{i < now && <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2.600"><path d="M2 7.500l3.500 3.500L12 3.500" /></svg>}</i>{l}{i < now && <span className="sr"> (done)</span>}{i === now && <small>In progress</small>}</li>)}</ol>}</div>
     <Fail text={err} />
     {t.sync_status === 'failed' && <div className="note bad row between"><span>The folder is not up to date. {plain(d.jobError?.last_error)} {d.jobError?.status === 'queued' ? 'The system will try again by itself.' : ''} No document was lost.</span>{can['tender.edit'] && <button disabled={busy} onClick={() => run({ action: 'retry_sync' })}>Try again now</button>}</div>}
     {conflicts.map((c: any) => <div key={c.id} className="note warn stack"><strong>{LABEL[c.field] ?? c.field}: two sources disagree</strong><span>Current value: {show(c, c.old_value)}</span><span>{c.filename ?? 'Excel register'}: {show(c, c.new_value)}</span>{c.quote && <blockquote>“{c.quote}”</blockquote>}{can['tender.edit'] && !closed && <div className="row"><button disabled={busy} onClick={() => run({ action: 'resolve_change', changeId: c.id, accept: false })}>Keep the current value</button><button disabled={busy} onClick={() => run({ action: 'resolve_change', changeId: c.id, accept: true })}>Use the new value</button></div>}</div>)}
     <div className="cols">
       <div className="stack" style={{ gap: 20 }}>
-        <Next d={d} run={run} busy={busy} me={me} />
+        {d.addenda.filter((x: any) => !x.reviewed_at).map((x: any) => <Addendum key={x.id} x={x} d={d} run={run} busy={busy} closed={closed} />)}
+        <Next d={d} run={run} busy={busy} />
         <div className="tabs" role="tablist">{tabs.map((x) => { const k = x.split(' (')[0]; return <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{x}</button>; })}</div>
         {tab === 'Overview' && <Overview d={d} run={run} busy={busy} portfolios={portfolios} closed={closed} />}
         {tab === 'Requirements' && <Requirements d={d} run={run} busy={busy} closed={closed} />}
+        {tab === 'Documents' && d.addenda.filter((x: any) => x.reviewed_at).map((x: any) => <Addendum key={x.id} x={x} d={d} run={run} busy={busy} closed={closed} />)}
         {tab === 'Documents' && <section className="card">{can['tender.create'] && !closed && <Upload tenderId={t.id} text="Add documents or an addendum to this tender" onDone={() => { setWait(true); load(); }} />}
           {docs.length ? <ul className="list">{docs.map((x: any) => <li key={x.id} className="row between"><div className="stack" style={{ gap: 2 }}><a href={`/api/documents/${x.id}`}>{x.filename}</a><span className="small soft">{x.kind}, version {x.version}, {Math.max(1, Math.round(x.size / 1024))} KB</span>{x.parse_error && <span className="small">{x.parse_error}</span>}</div>{t.folder_name && <span className={`tag ${x.sp_status === 'synced' ? 'good' : 'warn'}`}>{x.sp_status === 'synced' ? 'In folder' : 'Not in folder yet'}</span>}</li>)}</ul> : <p className="soft">No documents yet.</p>}
           {can['tender.edit'] && !closed && <label className="check"><input type="checkbox" checked={t.documents_complete} disabled={busy} onChange={(e) => run({ action: 'documents_complete', value: e.target.checked })} />All tender documents have been received</label>}</section>}
@@ -65,7 +70,7 @@ export function TenderView({ initial, portfolios, isAi, me }: { initial: any; po
 }
 
 /** The one thing to do now. */
-function Next({ d, run, busy, me }: { d: any; run: Run; busy: boolean; me: any }) {
+function Next({ d, run, busy }: { d: any; run: Run; busy: boolean }) {
   const t = d.tender, can = d.permissions, [comments, setComments] = useState(''), [out, setOut] = useState('won');
   const text = (label: string) => <label>{label}<textarea value={comments} onChange={(e) => setComments(e.target.value)} /></label>;
   const go = (a: object) => run({ ...a, comments }).then((ok) => { if (ok) setComments(''); });
@@ -73,12 +78,11 @@ function Next({ d, run, busy, me }: { d: any; run: Run; busy: boolean; me: any }
   const failed = d.requirements.filter((r: any) => r.mandatory && r.status === 'not_met');
   let title = '', body: React.ReactNode = null;
   switch (t.stage) {
-    case 'identified': title = d.analystPaused ? 'The first assessment is waiting' : 'The first assessment is running'; body = d.analystPaused ? <p className="soft">The Go / No-Go Analyst is paused. An administrator can turn it on under Agents.</p> : d.jobError?.status === 'failed' ? <><p className="note bad">The assessment failed: {plain(d.jobError.last_error)}</p>{can['tender.edit'] && <button style={{ justifySelf: 'start' }} disabled={busy} onClick={() => run({ action: 'reassess' })}>Try again</button>}</> : <p className="soft">{d.jobError ? `The last attempt failed (${plain(d.jobError.last_error)}). The system tries again by itself.` : 'This takes a moment.'}</p>; break;
+    case 'identified': title = d.analystPaused ? 'The first assessment is waiting' : 'The first assessment is running'; body = d.analystPaused ? <p className="soft">The Go / No-Go Analyst is paused. An administrator can turn it on under Agents.</p> : d.jobError?.status === 'failed' ? <><p className="note bad">The assessment failed: {plain(d.jobError.last_error)}</p>{can['tender.edit'] && <button style={{ justifySelf: 'start' }} disabled={busy} onClick={() => run({ action: 'reassess' })}>Try again</button>}</> : <><Progress title={t.title} w={{ at: 'assessing', seconds: d.seconds, usual: d.usual, note: d.jobError?.last_error ?? null, paused: false }} /><p className="soft">You can leave this page. The work goes on.</p></>; break;
     case 'pursuit': {
-      const other = me.role === 'portfolio_leader' && me.portfolio && t.portfolio && me.portfolio !== t.portfolio;
       const last = d.decisions.at(-1);
       title = 'Should we pursue this tender?';
-      body = <>{last?.decision === 'more_info' && <p className="note">{last.person} asked for more information: {last.comments}</p>}{can['pursuit.decide'] && !other ? <>{text('Comments (needed for Decline and More information)')}<div className="row"><button className="main" disabled={busy} onClick={() => go({ action: 'pursuit', decision: 'pursue' })}>Pursue</button><button disabled={busy} onClick={() => go({ action: 'pursuit', decision: 'more_info' })}>Ask for more information</button><button className="danger" disabled={busy} onClick={() => go({ action: 'pursuit', decision: 'decline' })}>Decline</button></div><p className="small soft">This starts the preparation. The formal Go / No-Go decision comes later.</p></> : waitFor(`the Portfolio Leader${t.portfolio ? ` for ${t.portfolio}` : ''}`)}</>; break;
+      body = <>{last?.decision === 'more_info' && <p className="note">{last.person} asked for more information: {last.comments}</p>}{d.decide.pursuit ? <><StandIn name={d.decide.pursuit.instead} />{text('Comments (needed for Decline and More information)')}<div className="row"><button className="main" disabled={busy} onClick={() => go({ action: 'pursuit', decision: 'pursue' })}>Pursue</button><button disabled={busy} onClick={() => go({ action: 'pursuit', decision: 'more_info' })}>Ask for more information</button><button className="danger" disabled={busy} onClick={() => go({ action: 'pursuit', decision: 'decline' })}>Decline</button></div><p className="small soft">This starts the preparation. The formal Go / No-Go decision comes later.</p></> : waitFor(`the Portfolio Leader${t.portfolio ? ` for ${t.portfolio}` : ''}`)}</>; break;
     }
     case 'administration': {
       const steps: [boolean, string, React.ReactNode?][] = [
@@ -92,7 +96,7 @@ function Next({ d, run, busy, me }: { d: any; run: Run; busy: boolean; me: any }
     }
     case 'go_no_go':
       title = t.formal_decision === 'hold' ? 'On hold: Go or No-Go?' : 'Formal decision: Go or No-Go?';
-      body = <>{failed.length > 0 && <p className="note bad">Go is not possible. We do not meet: {failed.map((r: any) => r.text).join(' ')}</p>}{can['formal.decide'] ? <>{text('Reason for the decision')}<div className="row"><button className="main" disabled={busy || failed.length > 0} onClick={() => go({ action: 'formal', decision: 'go' })}>Go</button><button disabled={busy} onClick={() => go({ action: 'formal', decision: 'hold' })}>Hold</button><button className="danger" disabled={busy} onClick={() => go({ action: 'formal', decision: 'no_go' })}>No-Go</button></div></> : waitFor('an authorised person to decide')}</>; break;
+      body = <>{failed.length > 0 && <p className="note bad">Go is not possible. We do not meet: {failed.map((r: any) => r.text).join(' ')}</p>}{d.decide.formal ? <><StandIn name={d.decide.formal.instead} />{text('Reason for the decision')}<div className="row"><button className="main" disabled={busy || failed.length > 0} onClick={() => go({ action: 'formal', decision: 'go' })}>Go</button><button disabled={busy} onClick={() => go({ action: 'formal', decision: 'hold' })}>Hold</button><button className="danger" disabled={busy} onClick={() => go({ action: 'formal', decision: 'no_go' })}>No-Go</button></div></> : waitFor('an authorised person to decide')}</>; break;
     case 'proposal': {
       const must = d.requirements.filter((r: any) => r.mandatory), done = must.filter((r: any) => r.status === 'met' && r.response).length;
       title = 'Prepare the proposal';
@@ -155,8 +159,9 @@ function Side({ d, run, busy, closed, openFolder }: { d: any; run: Run; busy: bo
   const t = d.tender, can = d.permissions, who = d.users.find((u: any) => u.id === t.responsible_id), [withdraw, setWithdraw] = useState(false);
   return <aside className="stack" style={{ gap: 20 }}>
     <section className="card"><h2>Responsible person</h2>{can['tender.edit'] && !closed ? <select aria-label="Change the responsible person" value={t.responsible_id ?? ''} disabled={busy} onChange={(e) => run({ action: 'assign', userId: e.target.value || null })}><option value="">Nobody</option>{d.users.map((u: any) => <option key={u.id} value={u.id}>{u.name}</option>)}</select> : <p>{who?.name ?? 'Nobody yet'}</p>}</section>
+    <BidCost d={d} run={run} busy={busy} closed={closed} />
     <section className="card"><h2>Folder</h2>{t.folder_path ? <p className="small" style={{ overflowWrap: 'anywhere' }}>{t.folder_path}</p> : <p className="soft">{t.folder_name ? 'Not created yet.' : 'Created during the preparation.'}</p>}{t.folder_name && <span className={`tag ${t.sync_status === 'synced' ? 'good' : t.sync_status === 'failed' ? 'bad' : 'warn'}`} style={{ justifySelf: 'start' }}>{{ synced: 'Up to date', failed: 'Failed', pending: 'Updating', none: 'Not started' }[t.sync_status as string]}</span>}{t.folder_path && <button style={{ justifySelf: 'start' }} onClick={openFolder}>Open folder</button>}<span className="small soft">Simulated SharePoint. Nothing is sent to Microsoft.</span></section>
-    {d.decisions.length > 0 && <section className="card"><h2>Decisions</h2><ul className="list">{d.decisions.map((x: any) => <li key={x.id}><strong>{x.kind === 'formal' ? 'Formal' : 'Pursuit'}: {DEC[x.decision]}</strong><div className="small soft">{x.person}, {when(x.created_at)}</div>{x.comments && <div className="small">{x.comments}</div>}</li>)}</ul></section>}
+    {d.decisions.length > 0 && <section className="card"><h2>Decisions</h2><ul className="list">{d.decisions.map((x: any) => <li key={x.id}><strong>{x.kind === 'formal' ? 'Formal' : 'Pursuit'}: {DEC[x.decision]}</strong><div className="small soft">{x.person}{x.instead_of && ` for ${x.instead_of}`}, {when(x.created_at)}</div>{x.comments && <div className="small">{x.comments}</div>}</li>)}</ul></section>}
     {d.packages.map((p: any) => <section className="card" key={p.id}><h2>{p.kind === 'proposal' ? 'Proposal handover' : 'Project handover'}</h2>{p.kind === 'proposal' && <><h3>Internal deadlines</h3><ul className="list small">{p.content.internalDeadlines.map((x: any) => <li key={x.task}>{x.task}<div className="soft">{when(x.due)}</div></li>)}</ul><details><summary>Checklist ({p.content.checklist.length})</summary><ul>{p.content.checklist.map((x: string, i: number) => <li key={i} className="small">{x}</li>)}</ul></details></>}
       <a className="btn" style={{ justifySelf: 'start' }} download={`${t.code} ${p.kind} handover.json`} href={`data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(p.content, null, 2))}`}>Download package</a>
       {p.delivery_status === 'sent' ? <p className="small">Delivered to {p.kind === 'proposal' ? 'the proposal application' : 'WorkflowMax'} (simulated). Number: {p.delivery_ref}</p> : can['tender.edit'] && <button style={{ justifySelf: 'start' }} disabled={busy || p.delivery_status === 'pending'} onClick={() => run({ action: 'send_handover', kind: p.kind })}>{p.delivery_status === 'pending' ? 'Sending…' : `Send to ${p.kind === 'proposal' ? 'the proposal application' : 'WorkflowMax'} (simulated)`}</button>}</section>)}

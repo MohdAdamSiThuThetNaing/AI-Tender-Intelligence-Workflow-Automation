@@ -113,6 +113,9 @@ describe('demonstration scenarios', () => {
   it('10. blocks people without approval rights, also when they call the API directly', async () => {
     const { users } = await get(water.id);
     await act('coordinator', water.id, { action: 'assign', userId: users.find((u: any) => u.role === 'project_manager').id });
+    // The addendum of scenario 5 has to be read first.
+    expect((await act('coordinator', water.id, { action: 'request_formal' })).status).toBe(409);
+    for (const x of (await get(water.id)).addenda.filter((y: any) => !y.reviewed_at)) await act('coordinator', water.id, { action: 'review_addendum', addendumId: x.id });
     expect((await act('coordinator', water.id, { action: 'request_formal' })).status).toBe(200);
     for (const who of ['coordinator', 'pm', 'reviewer', 'leader', 'admin']) {
       const r = await act(who, water.id, { action: 'formal', decision: 'go', comments: 'ok' });

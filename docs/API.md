@@ -19,6 +19,10 @@ Status codes: 400 invalid input, 401 not signed in, 403 role not allowed, 404 no
 | GET, POST `/api/inbox/{id}` | Text and attachments of one email. POST marks it as opened | `tender.create` |
 | GET `/api/inbox/summary` | Number of unopened emails and the newest result | Signed in |
 | POST `/api/inbox/test` | `{"kind":"tender"\|"digest"\|"addendum"\|"other"}`. Simulated mailbox only | `tender.create` |
+| GET `/api/calendar`, `?tender={id}` | Calendar file (`.ics`) of all open tenders, or of one | Signed in |
+| GET, POST `/api/reminders` | Reminders and absences. POST checks now | Signed in, POST: `tender.edit` |
+| POST `/api/cover` | `{"userId","standInId","from","to"}`. Sets a stand-in | Own absence, or `settings.manage` |
+| POST `/api/cover/{id}` | Ends a stand-in now | Own absence, or `settings.manage` |
 | POST `/api/intake/{id}` | `{"action":"retry"\|"dismiss"\|"create"}` or `{"action":"link","tenderId"}` | `tender.create` |
 | GET `/api/tenders` | Register. Query: `search`, `stage`, `closing` (days), `sort` | signed in |
 | POST `/api/tenders` | Register by hand: `title`, and optional `client`, `reference`, `closing`, `location`, `portfolio`, `scope` | `tender.create` |
@@ -47,6 +51,9 @@ Send `version` from the tender you last loaded. An old version returns 409.
 | `request_formal` | | administration |
 | `formal` | `decision`: go, no_go, hold; `comments` | go_no_go |
 | `compliance_review` | | proposal |
+| `review_addendum` | `addendumId` | open |
+| `reopen_formal` | `comments` | proposal, submission |
+| `bid_cost` | `hours`, `value` (a number or null) | open |
 | `submit` | `submittedAt`, `method`, `confirmation`, `documentIds` | submission |
 | `outcome` | `outcome`: won, lost, withdrawn; `feedback`, `reasons`, `lessons` | awaiting, or any open stage for withdrawn |
 | `requirement` | `requirementId`, `status`, `reason`, `response`, `ownerId` | open |

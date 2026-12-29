@@ -36,11 +36,12 @@ export default async function Page() {
       <div className="stack" style={{ gap: 20 }}>
         <section className="card"><h2>AI advice on open tenders</h2><dl className="tally">{['Go', 'Hold', 'No-Go'].map((r) => <div key={r}><dt><span className={`tag ${recTone(r)}`}>{r}</span></dt><dd>{o.open.filter((t) => t.recommendation === r).length}</dd></div>)}</dl><p className="small soft">Hold means that a person must check something before a Go.</p></section>
         <section className="card"><h2>Closed tenders</h2><dl className="tally">{(['won', 'lost', 'declined', 'withdrawn'] as Stage[]).map((s) => <div key={s}><dt>{STAGES[s]}</dt><dd>{o.count(s)}</dd></div>)}</dl>{won + lost > 0 && <p className="small soft">Clients decided {n(won + lost, 'tender')}. We won {won}.</p>}</section>
+        {o.bids.estimated > 0 && <section className="card"><h2>Cost of the open bids</h2><p className="cost">{o.bids.cost === null ? `${o.bids.hours} h` : `${o.bids.currency} ${Math.round(o.bids.cost).toLocaleString('en-AU')}`}</p><p className="small soft">{o.bids.hours} hours, estimated for {o.bids.estimated} of {o.bids.all} tenders.</p></section>}
       </div>
     </div>
 
     <section className="card"><div><h2>AI advised, people decided</h2><p className="soft">The latest decisions, beside the advice the person had at that time.</p></div>
       {o.decisions.length ? <div className="scroll" tabIndex={0} aria-label="Latest decisions"><table><thead><tr>{['Tender', 'AI advice', 'Decision', 'Decided by', 'Date'].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead><tbody>{o.decisions.map((d) => <tr key={d.id}><td style={{ minWidth: 200 }}><Link href={`/tenders/${d.tender_id}`}>{d.title}</Link>{d.comments && <div className="small soft">{d.comments}</div>}</td>
-        <td className="num">{d.recommendation ? <span className={`tag ${recTone(d.recommendation)}`}>{d.recommendation}{d.score !== null && ` ${d.score}`}</span> : '–'}</td><td><strong>{DEC[d.decision]}</strong><div className="small soft">{d.kind === 'formal' ? 'Formal decision' : 'Pursuit decision'}</div></td><td>{d.person}</td><td className="num">{day(d.created_at)}</td></tr>)}</tbody></table></div> : <p>No decision has been made yet.</p>}</section>
+        <td className="num">{d.recommendation ? <span className={`tag ${recTone(d.recommendation)}`}>{d.recommendation}{d.score !== null && ` ${d.score}`}</span> : '–'}</td><td><strong>{DEC[d.decision]}</strong><div className="small soft">{d.kind === 'formal' ? 'Formal decision' : 'Pursuit decision'}</div></td><td>{d.person}{d.instead_of && ` for ${d.instead_of}`}</td><td className="num">{day(d.created_at)}</td></tr>)}</tbody></table></div> : <p>No decision has been made yet.</p>}</section>
   </>;
 }

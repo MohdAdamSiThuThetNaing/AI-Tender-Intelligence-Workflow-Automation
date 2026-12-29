@@ -25,14 +25,17 @@ Prices were checked on 24 December 2026. The Flash-Lite price comes from Google'
 - Overview page and presentation mode for the board
 - Assistant that respects permissions and shows its sources
 - Inbox: a tender watcher for a Microsoft 365 mailbox (Microsoft Graph) or a simulated mailbox
+- Addendum summary, reminders, stand-ins, calendar files and cost to bid
 - Three agents with their own prompt, model, switch, test and work list
-- 59 automated tests, including the 16 demonstration scenarios
+- 71 automated tests, including the 16 demonstration scenarios
 
 ## Known limitations
 
 - **Gemini has been tried only with the invented sample files.** Accuracy on real tenders is not measured yet. The automated tests use a stand-in, not the real service.
 - SharePoint, WorkflowMax and the proposal application are simulated. Only the mailbox uses Microsoft Graph.
 - **The Microsoft 365 mailbox has been tested only against a local stand-in for Microsoft Graph**, not yet with a real account.
+- **Reminders in Microsoft Teams have been tested only against a local stand-in**, not yet with a real channel.
+- "Check these again" in an addendum compares the wording of requirements. It can miss one, so a person reads the addendum itself.
 - The watcher asks for new email every 15 seconds. Microsoft push notifications are not used, because they need a public web address.
 - Sign-in uses email and password. Entra ID is not connected.
 - Outlook `.msg` files and old `.doc` and `.xls` files are not supported.

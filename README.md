@@ -74,6 +74,12 @@ A tender can also be withdrawn from any open stage.
 - **Inbox and tender watcher:** reads new email from a Microsoft 365 mailbox through Microsoft Graph, about every 15 seconds. A tender email is registered, matched and assessed by itself, with a Go, Hold or No-Go advice. People still make every decision. Without Azure settings, a clearly labelled simulated mailbox is used. See [Mailbox](docs/MAILBOX.md).
 - **Evidence:** every extracted value keeps its source quote. If the quote is not in the document, the value is thrown away.
 - **Email classification:** new tenders, digests, addenda, deadline extensions, correspondence, Go / No-Go messages, outcomes and general email. An addendum updates the existing tender.
+- **Live progress:** each new file shows its real step (received, reading, comparing, ready), the time so far and the usual time.
+- **Addendum summary:** shows the old and new values, the new requirements and which older ones to check again. The tender cannot go to review, Go or submission until a person has read it.
+- **Reminders:** decisions that wait too long and closing dates, sent to Microsoft Teams or to a simulated channel. See [docs/REMINDERS.md](docs/REMINDERS.md).
+- **Cover:** a stand-in decides while a person is away, only on the chosen days. The record shows both names.
+- **Calendar:** closing dates, decision dates and internal deadlines as an `.ics` file.
+- **Cost to bid:** estimated hours, cost and share of the contract value beside the decision. People enter the hours; AI does not guess them.
 - **Assessment:** 11 weighted criteria with reasons. A failed mandatory requirement always gives No-Go, whatever the score.
 - **Approvals:** six roles, configurable permissions, decision comments and an append-only audit log. The server checks every request.
 - **Documents:** folders with configurable names and paths, versions, automatic retries and safe repeats, in a simulated SharePoint library. The **Folder** tab shows the real folders and files of a tender.
@@ -118,6 +124,7 @@ To use AI, add your key to `GEMINI_API_KEY` in `.env.local` and restart. Without
 | `GEMINI_MODEL` | Model name. Default: `gemini-3.5-flash` |
 | `SHAREPOINT_SIM_DIR` | Folder for the simulated SharePoint library |
 | `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `MAIL_ADDRESS` | Microsoft 365 mailbox. Set all four, or none for the simulated mailbox |
+| `TEAMS_WEBHOOK_URL`, `APP_URL` | Reminders in Microsoft Teams. Empty means the simulated channel |
 | `MAIL_CHECK_SECONDS` | Time between two checks. Default: 15 |
 
 Git ignores `.env.local`. Never commit a key.
@@ -166,7 +173,7 @@ npm test
 npm run typecheck
 ```
 
-There are 59 automated tests. 16 run the demonstration scenarios through the real API routes. The others cover damaged files, conflicts, rate limits, concurrent changes and access rules. They use fixed rules or a local stand-in for Gemini, so they need no key.
+There are 71 automated tests. 16 run the demonstration scenarios through the real API routes. The others cover damaged files, conflicts, rate limits, concurrent changes and access rules. They use fixed rules or a local stand-in for Gemini, so they need no key.
 
 The tests erase and rebuild `tender_desk_test`. They refuse any database whose name does not end in `_test`.
 

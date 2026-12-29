@@ -2,7 +2,7 @@ import { createHash, randomBytes, scrypt as _scrypt, timingSafeEqual } from 'nod
 import { promisify } from 'node:util';
 import { one, q, type Db } from './db';
 import { AppError, forbidden } from './errors';
-import { getSettings, type Permission, type Role } from './settings';
+import { getSettings, type Permission, type Role, type Settings } from './settings';
 
 const scrypt = promisify(_scrypt) as (p: string, s: Buffer, l: number) => Promise<Buffer>;
 export type User = { id: string; email: string; name: string; role: Role; portfolio: string | null };
@@ -44,8 +44,30 @@ export async function userFromToken(token?: string): Promise<User | null> {
     where s.token_hash = $1 and s.expires_at > now()`, [sha(token)])) ?? null;
 }
 
+/** Today's date in the default timezone, as YYYY-MM-DD. */
+export async function localDay(db?: Db) { return new Intl.DateTimeFormat('en-CA', { timeZone: (await getSettings(db)).general.defaultTimezone }).format(new Date()); }
+export type Absence = { id: string; user_id: string; name: string; role: Role; portfolio: string | null; stand_in_id: string; stand_in: string };
+/** People who are away today, with their stand-in. */
+export const activeAbsences = async (db?: Db) => q<Absence>(`select a.id, a.user_id, u.name, u.role, u.portfolio, a.stand_in_id, i.name as stand_in from absences a join users u on u.id = a.user_id join users i on i.id = a.stand_in_id
+  where a.ended_at is null and $1::date between a.from_date and a.to_date`, [await localDay(db)], db);
+/** A stand-in gets only these rights, only while the person is away, and cannot pass them on. */
+const LENT: Permission[] = ['pursuit.decide', 'formal.decide', 'tender.confidential'];
+
 export async function can(user: User, p: Permission, db?: Db) {
-  return (await getSettings(db)).permissions[p].includes(user.role);
+  const roles = (await getSettings(db)).permissions[p];
+  if (roles.includes(user.role)) return true;
+  return LENT.includes(p) && (await activeAbsences(db)).some((a) => a.stand_in_id === user.id && roles.includes(a.role));
+}
+export type Decision = 'pursuit' | 'formal';
+/** Whether a role may make this decision for this tender. A Portfolio Leader decides only for the own portfolio. */
+export const fitsDecision = (s: Settings, kind: Decision, u: { role: Role; portfolio: string | null }, t: { portfolio?: string | null }) =>
+  s.permissions[`${kind}.decide`].includes(u.role) && !(kind === 'pursuit' && u.role === 'portfolio_leader' && u.portfolio && t.portfolio && u.portfolio !== t.portfolio);
+/** null: not allowed. Otherwise "instead" is the person this user stands in for, or null for the own right. */
+export async function mayDecide(user: User, kind: Decision, t: { portfolio?: string | null }, db?: Db): Promise<{ instead: Absence | null } | null> {
+  const s = await getSettings(db);
+  if (fitsDecision(s, kind, user, t)) return { instead: null };
+  const a = (await activeAbsences(db)).find((x) => x.stand_in_id === user.id && fitsDecision(s, kind, x, t));
+  return a ? { instead: a } : null;
 }
 export async function require_(user: User, p: Permission, db?: Db) {
   if (!(await can(user, p, db))) throw forbidden();

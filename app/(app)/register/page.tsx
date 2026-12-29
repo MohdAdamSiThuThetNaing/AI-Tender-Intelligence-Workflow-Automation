@@ -28,7 +28,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const assessing = (id: string) => ['queued', 'running'].includes(jobs.get(id));
   const running = rows.filter((t) => assessing(t.id)).length;
   return <>
-    <div className="row between"><h1>Tenders</h1><div className="row"><a className="btn" href="/api/register/export">Export to Excel</a>{(await can(u, 'register.sync')) && <ImportRegister />}</div></div>
+    <div className="row between"><h1>Tenders</h1><div className="row"><a className="btn" href="/api/calendar">Add dates to calendar</a><a className="btn" href="/api/register/export">Export to Excel</a>{(await can(u, 'register.sync')) && <ImportRegister />}</div></div>
     <form className="filters card">
       <label>Search<input name="search" type="search" defaultValue={f.search} placeholder="Title, client or reference" /></label>
       <label>Stage<select name="stage" defaultValue={f.stage ?? ''}><option value="">All</option><option value="open">All open</option>{Object.entries(STAGES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>

@@ -136,3 +136,17 @@ dialog.quick { border:0; padding:0; width:min(640px,calc(100vw - 32px)); margin:
 .pg-row { display:flex; align-items:center; gap:12px } .edge { min-height:38px; padding:4px 14px; font-size:.92rem } .edge[aria-disabled] { opacity:.42; cursor:default } .edge[aria-disabled]:hover { background:var(--panel) }
 .pg-bars { flex:1; display:flex; gap:3px; min-width:0 } .pg-bar { flex:1 1 0; min-width:4px; height:38px; min-height:0; padding:0; border:0; background:none!important; display:flex; align-items:center; border-radius:6px } .pg-bar i { display:block; width:100%; height:8px; border-radius:4px; background:var(--line); transition:height .14s,background .14s } .pg-bar.before i { background:var(--edge) } .pg-bar.flag i { background:var(--bad) } .pg-bar:hover i,.pg-bar:focus-visible i { height:20px; background:var(--field) } .pg-bar.flag:hover i,.pg-bar.flag:focus-visible i { background:var(--bad) } .pg-bar[aria-current] i { height:26px; background:var(--act) } .pg-bar.flag[aria-current] i { background:linear-gradient(var(--act) 0 70%,var(--bad) 70%) }
 @media (max-width:560px) { .edge { padding:4px 10px } .pg-row { gap:8px } .pg-bars { gap:2px } } @media (prefers-reduced-motion:reduce) { .pg-bar i { transition:none } }
+
+.was{text-decoration:line-through;opacity:.75}
+.head>.cal{margin-left:auto;align-self:start}
+@media(max-width:700px){.head{flex-wrap:wrap}.head>.cal{margin-left:0}}
+.cost{margin:0;font-size:1.9rem;font-weight:700;line-height:1.15;white-space:nowrap}
+
+.work { position:relative; overflow:hidden; padding:16px 18px; border-radius:8px; background:var(--sun-bg); display:grid; gap:12px } .work > * { position:relative } .work p { margin:0 } .work-name { overflow-wrap:anywhere; flex:1 1 220px } .clock { font-variant-numeric:tabular-nums }
+.work.run::before { content:""; position:absolute; inset:0; background:linear-gradient(100deg,transparent 25%,rgba(110,165,255,.2) 50%,transparent 75%); transform:translateX(-100%); animation:sweep 2.4s ease-in-out infinite } @keyframes sweep { to { transform:translateX(100%) } }
+.work-steps { list-style:none; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; padding:0; margin:0; font-size:.9rem; color:var(--soft) } .work-steps i { display:block; height:6px; border-radius:3px; background:var(--line); margin-bottom:7px; overflow:hidden } .work-steps .past i { background:var(--act) } .work-steps .now, .work-steps .stop { color:var(--ink); font-weight:600 }
+.work-steps .now i::after { content:""; display:block; height:100%; width:45%; border-radius:3px; background:var(--act); animation:slide 1.3s ease-in-out infinite alternate } @keyframes slide { to { transform:translateX(122%) } } .work-steps .stop i { background:var(--soft) }
+.work-out { list-style:none; padding:0; margin:0; display:grid; gap:8px } .work-out li { display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center }
+.stages .now.busy i { border-color:var(--deep-line); border-top-color:var(--act); background:var(--deep-solid); animation:spin .9s linear infinite }
+@media (max-width:560px) { .work-steps { grid-template-columns:1fr } .work-steps li { display:grid; grid-template-columns:44px 1fr; gap:10px; align-items:center } .work-steps i { margin:0 } }
+@media (prefers-reduced-motion:reduce) { .work.run::before { display:none } .work-steps .now i::after { animation:none; width:50% } .stages .now.busy i { animation:none } }

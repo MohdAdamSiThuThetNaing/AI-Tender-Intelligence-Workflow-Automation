@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { audit } from './audit';
-import { can, visibility, type User } from './auth';
+import { can, mayDecide, visibility, type User } from './auth';
+import { bidCost, record } from './bid';
 import { one, q, tx, type Db, type Row } from './db';
 import { saveGenerated } from './documents';
 import { badRequest, conflict, forbidden, notFound } from './errors';
@@ -31,6 +32,9 @@ export const Action = z.discriminatedUnion('action', [
   z.object({ ...base, action: z.literal('reassess') }),
   z.object({ ...base, action: z.literal('requirement'), requirementId: id, status: z.enum(['met', 'not_met', 'unknown']).optional(), reason: comment.optional(), response: comment.optional(), ownerId: id.nullable().optional() }),
   z.object({ ...base, action: z.literal('resolve_change'), changeId: id, accept: z.boolean() }),
+  z.object({ ...base, action: z.literal('review_addendum'), addendumId: id }),
+  z.object({ ...base, action: z.literal('reopen_formal'), comments: comment.min(1, 'Write why the decision must be made again.') }),
+  z.object({ ...base, action: z.literal('bid_cost'), hours: z.number().min(0).max(20_000).nullable(), value: z.number().min(0).max(100_000_000_000).nullable() }),
   z.object({ ...base, action: z.literal('request_formal') }),
   z.object({ ...base, action: z.literal('formal'), decision: z.enum(['go', 'no_go', 'hold']), comments: comment.min(1, 'Write a short reason for the decision.') }),
   z.object({ ...base, action: z.literal('compliance_review') }),
@@ -47,6 +51,7 @@ export const RULES: Record<Action['action'], { needs: Permission; stages: Stage[
   documents_complete: { needs: 'tender.edit', stages: 'open' }, confidential: { needs: 'tender.edit', stages: 'any' },
   create_folder: { needs: 'tender.edit', stages: ['administration', 'go_no_go', 'proposal', 'submission', 'awaiting'] }, retry_sync: { needs: 'tender.edit', stages: 'any' },
   reassess: { needs: 'tender.edit', stages: 'open' }, requirement: { needs: 'proposal.edit', stages: 'open' }, resolve_change: { needs: 'tender.edit', stages: 'open' },
+  review_addendum: { needs: 'tender.edit', stages: 'open' }, reopen_formal: { needs: 'tender.edit', stages: ['proposal', 'submission'] }, bid_cost: { needs: 'tender.edit', stages: 'open' },
   request_formal: { needs: 'tender.edit', stages: ['administration'] },
   formal: { needs: 'formal.decide', stages: ['go_no_go'] },
   compliance_review: { needs: 'proposal.edit', stages: ['proposal'] },
@@ -118,17 +123,21 @@ export async function act(user: User, tenderId: string, a: Action) {
     const reqs = await q('select * from requirements where tender_id = $1 order by created_at', [t.id], db);
     const latest = await one('select * from assessments where tender_id = $1 order by created_at desc limit 1', [t.id], db);
     let detail: Row = {}, name: string = a.action;
+    const right = a.action === 'pursuit' || a.action === 'formal' ? await mayDecide(user, a.action, t, db) : null;
+    if ((a.action === 'pursuit' || a.action === 'formal') && !right) throw forbidden(a.action === 'pursuit' && t.portfolio ? `Only the Portfolio Leader for ${t.portfolio} can decide this tender.` : undefined);
+    const instead = right?.instead ?? null; // the person this user stands in for
     const decide = (kind: string, decision: string, comments?: string) =>
-      q('insert into decisions (tender_id, kind, decision, comments, user_id, assessment_id) values ($1,$2,$3,$4,$5,$6)', [t.id, kind, decision, comments || null, user.id, latest?.id ?? null], db);
+      q('insert into decisions (tender_id, kind, decision, comments, user_id, assessment_id, for_user_id) values ($1,$2,$3,$4,$5,$6,$7)', [t.id, kind, decision, comments || null, user.id, latest?.id ?? null, instead?.user_id ?? null], db);
+    const unread = await one('select 1 from addenda where tender_id = $1 and reviewed_at is null', [t.id], db);
+    if (unread && (['request_formal', 'compliance_review', 'submit'].includes(a.action) || (a.action === 'formal' && a.decision === 'go'))) throw conflict('An addendum has not been read yet. Read what it changed first.');
     const sync = () => enqueue(db, 'sync', t.id);
 
     switch (a.action) {
       case 'pursuit': {
-        if (user.role === 'portfolio_leader' && user.portfolio && t.portfolio && user.portfolio !== t.portfolio) throw forbidden(`Only the Portfolio Leader for ${t.portfolio} can decide this tender.`);
         if (a.decision !== 'pursue' && !a.comments) throw badRequest(a.decision === 'decline' ? 'Write why you decline this tender.' : 'Write which information you need.');
         await decide('pursuit', a.decision, a.comments);
         await move(db, t, a.decision === 'pursue' ? 'administration' : a.decision === 'decline' ? 'declined' : 'pursuit', { pursuit_decision: a.decision });
-        name = 'Pursuit decision'; detail = { decision: a.decision, comments: a.comments };
+        name = 'Pursuit decision'; detail = { decision: a.decision, comments: a.comments, insteadOf: instead?.name };
         break;
       }
       case 'confirm': {
@@ -185,6 +194,25 @@ export async function act(user: User, tenderId: string, a: Action) {
         name = 'Conflict resolved'; detail = { field: c.field, kept: a.accept ? c.new_value : c.old_value, dropped: a.accept ? c.old_value : c.new_value };
         break;
       }
+      case 'review_addendum': {
+        const x = await one('update addenda set reviewed_by = $3, reviewed_at = now() where id = $1 and tender_id = $2 and reviewed_at is null returning *', [a.addendumId, t.id, user.id], db);
+        if (!x) throw notFound('This addendum was already read.');
+        // New mandatory requirements need an answer, so a finished compliance review is opened again.
+        if (t.stage === 'submission' && reqs.some((r) => r.mandatory && (r.status !== 'met' || !r.response))) await move(db, t, 'proposal', { compliance_reviewed_by: null, compliance_reviewed_at: null });
+        if (['proposal', 'submission'].includes(t.stage)) { await q(`update packages set content = $2, delivery_status = 'not_sent', delivery_ref = null where tender_id = $1 and kind = 'proposal' and delivery_status <> 'pending'`, [t.id, JSON.stringify(await buildProposalPackage(db, t))], db); }
+        name = 'Addendum read'; detail = { file: x.filename };
+        break;
+      }
+      case 'reopen_formal': {
+        await move(db, t, 'go_no_go', { formal_decision: null, compliance_reviewed_by: null, compliance_reviewed_at: null });
+        await sync(); name = 'Sent back to Go / No-Go'; detail = { comments: a.comments };
+        break;
+      }
+      case 'bid_cost': {
+        await q('update tenders set bid_hours = $2, bid_value = $3 where id = $1', [t.id, a.hours, a.value], db);
+        name = 'Cost to bid changed'; detail = { hours: a.hours, contractValue: a.value };
+        break;
+      }
       case 'request_formal': {
         const todo = [!t.closing_at && 'add the closing date', !t.responsible_id && 'choose a responsible person', !t.folder_name && 'create the folder', !latest && 'wait for the assessment'].filter(Boolean);
         if (todo.length) throw badRequest(`Before the Go / No-Go review: ${todo.join(', ')}.`);
@@ -200,13 +228,13 @@ export async function act(user: User, tenderId: string, a: Action) {
         if (a.decision === 'go' && t.closing_at && new Date(t.closing_at) < new Date()) throw conflict('Go is not possible because the closing date has passed.');
         await decide('formal', a.decision, a.comments);
         await move(db, t, a.decision === 'go' ? 'proposal' : a.decision === 'no_go' ? 'declined' : 'go_no_go', { formal_decision: a.decision });
-        await saveGenerated(db, t.id, 'Approval record.txt', 'approval', [`Formal decision: ${{ go: 'Go', no_go: 'No-Go', hold: 'Hold' }[a.decision]}`, `Tender: ${t.code} ${t.title}`, `Decided by: ${user.name} (${user.email})`, `Date: ${new Date().toISOString()}`, `AI recommendation at that time: ${latest?.recommendation} (score ${latest?.score ?? 'none'}, ${latest?.provider})`, `Comments: ${a.comments}`].join('\n'), user.id);
+        await saveGenerated(db, t.id, 'Approval record.txt', 'approval', [`Formal decision: ${{ go: 'Go', no_go: 'No-Go', hold: 'Hold' }[a.decision]}`, `Tender: ${t.code} ${t.title}`, `Decided by: ${user.name} (${user.email})${instead ? `, standing in for ${instead.name}` : ''}`, `Cost to bid at that time: ${costLine(t, await getSettings(db), await record())}`, `Date: ${new Date().toISOString()}`, `AI recommendation at that time: ${latest?.recommendation} (score ${latest?.score ?? 'none'}, ${latest?.provider})`, `Comments: ${a.comments}`].join('\n'), user.id);
         if (a.decision === 'go') {
           const p = await buildProposalPackage(db, t);
           await q(`insert into packages (tender_id, kind, content) values ($1,'proposal',$2) on conflict (tender_id, kind) do update set content = excluded.content`, [t.id, JSON.stringify(p)], db);
           await saveGenerated(db, t.id, 'Proposal handover.json', 'compliance', JSON.stringify(p, null, 2), user.id);
         }
-        await sync(); name = 'Formal decision'; detail = { decision: a.decision, comments: a.comments };
+        await sync(); name = 'Formal decision'; detail = { decision: a.decision, comments: a.comments, insteadOf: instead?.name };
         break;
       }
       case 'compliance_review': {
@@ -255,6 +283,10 @@ export async function act(user: User, tenderId: string, a: Action) {
   });
 }
 
+function costLine(t: Row, s: Awaited<ReturnType<typeof getSettings>>, r: { won: number; lost: number }) {
+  const b = bidCost(t, s, r.won, r.lost);
+  return b.hours === null ? 'not estimated' : `${b.hours} hours${b.cost === null ? '' : `, ${b.currency} ${b.cost}`}`;
+}
 function assessmentText(t: Row, a: Row) {
   return [`Assessment of ${t.code} ${t.title}`, `Client: ${t.client ?? 'not stated'}`, `Closing: ${fmtClosing(t as any)}`, `Made by: ${a.provider}, ${new Date(a.created_at).toISOString()}`, '',
     `Recommendation: ${a.recommendation} (score ${a.score ?? 'none'}). This is advice. A person makes the decision.`, a.explanation, '', 'Criteria:', ...a.criteria.map((c: any) => `- ${c.label}: ${c.score ?? 'not judged'} (weight ${c.weight}). ${c.reason}`),
