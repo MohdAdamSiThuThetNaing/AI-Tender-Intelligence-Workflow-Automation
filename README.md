@@ -6,11 +6,31 @@ A web application that takes a tender from the first email to the final result. 
 
 All companies, people and tenders in this repository are invented.
 
-## Demo video
+## Demo videos
 
-[![Watch the demo video](https://img.youtube.com/vi/co7Tc-QuEWM/hqdefault.jpg)](https://youtu.be/co7Tc-QuEWM)
+### Overview (1.5 minutes)
 
-[Watch the demo on YouTube](https://youtu.be/co7Tc-QuEWM) (7 minutes). It covers all 16 demonstration scenarios.
+[![Watch the overview video](https://img.youtube.com/vi/cI_p2uqNo64/hqdefault.jpg)](https://youtu.be/cI_p2uqNo64)
+
+[Watch the overview on YouTube](https://youtu.be/cI_p2uqNo64). It shows the current design.
+
+| Time | Part |
+|---|---|
+| [0:00](https://youtu.be/cI_p2uqNo64?t=0) | Why closing dates matter |
+| [0:15](https://youtu.be/cI_p2uqNo64?t=15) | Reading a new tender |
+| [0:28](https://youtu.be/cI_p2uqNo64?t=28) | AI advice and people's decisions |
+| [0:48](https://youtu.be/cI_p2uqNo64?t=48) | Addenda, reminders and cover |
+| [1:07](https://youtu.be/cI_p2uqNo64?t=67) | Outlook calendar and cost to bid |
+| [1:17](https://youtu.be/cI_p2uqNo64?t=77) | Overview for the board |
+
+The screens show sample data. The advice in this video comes from the fixed rules, without AI. The voice is computer-generated.
+
+### All 16 scenarios (7 minutes)
+
+[Watch the full walkthrough on YouTube](https://youtu.be/co7Tc-QuEWM). It was recorded before the new name and design, so the screens look different. The workflow is the same, except that an addendum must now be read before the work goes on.
+
+<details>
+<summary>Scenarios and times</summary>
 
 **Recorded with Google Gemini**
 
@@ -40,6 +60,8 @@ All companies, people and tenders in this repository are invented.
 | [6:05](https://youtu.be/co7Tc-QuEWM?t=365) | 15. Failed synchronisation | Recovery without lost or repeated files |
 
 The voice is computer-generated, and waiting times are sped up.
+
+</details>
 
 ## Who does what
 
