@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { plain } from '@/lib/label';
 import { fmtClosing } from '@/lib/text';
 import { recTone } from '@/lib/tone';
+import { AddCalendar } from './calendar';
 import { Chat } from './chat';
 import { DateBlock } from './date';
 import { Folder } from './folder';
@@ -44,7 +45,7 @@ export function TenderView({ initial, portfolios, isAi }: { initial: any; portfo
 
   return <>
     <div className="hero"><div className="head"><DateBlock t={t} open={!closed && t.stage !== 'awaiting'} big /><div className="stack"><div className="row"><span className="soft">{t.code}</span>{t.confidential && <span className="tag warn">Confidential</span>}{closed && <span className={`tag ${t.stage === 'won' ? 'good' : ''}`}>{END[t.stage]}</span>}{working && <span className="tag info" role="status"><i className="spin" aria-hidden="true" />Updating…</span>}</div>
-      <h1>{t.title}</h1><p className="soft">{t.client ?? 'Client not stated'}. Closing: {fmtClosing(t)}</p></div>{!closed && t.stage !== 'awaiting' && t.closing_at && new Date(t.closing_at) > new Date() && <a className="btn cal" href={`/api/calendar?tender=${t.id}`}>Add to calendar</a>}</div>
+      <h1>{t.title}</h1><p className="soft">{t.client ?? 'Client not stated'}. Closing: {fmtClosing(t)}</p></div>{!closed && t.stage !== 'awaiting' && t.closing_at && new Date(t.closing_at) > new Date() && <AddCalendar t={t} />}</div>
     {!closed && <ol className="stages" aria-label="Progress">{FLOW.map(([k, l], i) => <li key={k} className={i < now ? 'past' : i === now ? `now ${first ? 'busy' : ''}` : ''} aria-current={i === now ? 'step' : undefined}><i aria-hidden="true">{i < now && <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2.600"><path d="M2 7.500l3.500 3.500L12 3.500" /></svg>}</i>{l}{i < now && <span className="sr"> (done)</span>}{i === now && <small>In progress</small>}</li>)}</ol>}</div>
     <Fail text={err} />
     {t.sync_status === 'failed' && <div className="note bad row between"><span>The folder is not up to date. {plain(d.jobError?.last_error)} {d.jobError?.status === 'queued' ? 'The system will try again by itself.' : ''} No document was lost.</span>{can['tender.edit'] && <button disabled={busy} onClick={() => run({ action: 'retry_sync' })}>Try again now</button>}</div>}

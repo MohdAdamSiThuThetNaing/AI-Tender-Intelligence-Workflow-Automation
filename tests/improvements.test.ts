@@ -10,6 +10,7 @@ import { bidCost } from '@/lib/bid';
 import { ics } from '@/lib/calendar';
 import { localDay } from '@/lib/auth';
 import { pool, q } from '@/lib/db';
+import { outlookLink } from '@/lib/outlook';
 import { progress } from '@/lib/progress';
 import { checkReminders } from '@/lib/remind';
 import { buildSamples } from '@/lib/samples';
@@ -110,6 +111,12 @@ describe('calendar', () => {
     expect(uid(a)).toEqual(uid((await http('coordinator', calendarRoute.GET, { query: `?tender=${id}` })).data.toString()));
     const t = await tenderBy('RSC-2027-014');
     expect(a).toContain(`DTEND:${t.closing_at.toISOString().replace(/[-:]|\.\d+/g, '')}`);
+  });
+  it('opens Outlook with the right time, and keeps a confidential title out of the address', () => {
+    const t = { code: 'TND-1', title: 'A & B #1', closing_at: '2027-01-20T04:00:00.000Z', closing_has_time: true, timezone: 'Australia/Brisbane' };
+    const u = new URL(outlookLink(t, 'work'));
+    expect(u.host).toBe('outlook.office.com'); expect(u.searchParams.get('subject')).toBe('Tender closes: A & B #1'); expect(u.searchParams.get('enddt')).toBe('2027-01-20T04:00:00.000Z');
+    expect(outlookLink({ ...t, confidential: true }, 'personal')).not.toMatch(/A%20%26/); expect(new URL(outlookLink({ ...t, closing_has_time: false }, 'personal')).searchParams.get('startdt')).toBe('2027-01-20');
   });
   it('hides confidential tenders and escapes text', async () => {
     await q('update tenders set confidential = true where id = $1', [id]);

@@ -27,7 +27,7 @@ Prices were checked on 24 December 2026. The Flash-Lite price comes from Google'
 - Inbox: a tender watcher for a Microsoft 365 mailbox (Microsoft Graph) or a simulated mailbox
 - Addendum summary, reminders, stand-ins, calendar files and cost to bid
 - Three agents with their own prompt, model, switch, test and work list
-- 71 automated tests, including the 16 demonstration scenarios
+- 72 automated tests, including the 16 demonstration scenarios
 
 ## Known limitations
 

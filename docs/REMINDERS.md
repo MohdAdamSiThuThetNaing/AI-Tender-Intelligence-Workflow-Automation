@@ -30,4 +30,11 @@ Under **Reminders**, a person who decides chooses a stand-in and the days. An ad
 
 ## Calendar
 
-**Add to calendar** on a tender, or **Add dates to calendar** on the Tenders page, downloads an `.ics` file for Outlook, Google or Apple Calendar. It is a copy, not a live link: download it again after a date changes.
+**Add to calendar** on a tender offers:
+
+- **Outlook, work or school** or **Outlook.com, personal**: opens the closing date in Outlook on the web. Press **Save** there. The app gets no access to the calendar.
+- **Download a file (.ics)**: all dates of the tender, for Outlook, Google or Apple Calendar.
+
+**Add dates to calendar** on the Tenders page downloads the dates of all open tenders.
+
+Entries are copies, not live links: when a date changes, change the entry or add it again.

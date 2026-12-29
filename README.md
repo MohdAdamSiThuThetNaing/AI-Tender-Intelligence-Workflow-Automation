@@ -173,7 +173,7 @@ npm test
 npm run typecheck
 ```
 
-There are 71 automated tests. 16 run the demonstration scenarios through the real API routes. The others cover damaged files, conflicts, rate limits, concurrent changes and access rules. They use fixed rules or a local stand-in for Gemini, so they need no key.
+There are 72 automated tests. 16 run the demonstration scenarios through the real API routes. The others cover damaged files, conflicts, rate limits, concurrent changes and access rules. They use fixed rules or a local stand-in for Gemini, so they need no key.
 
 The tests erase and rebuild `tender_desk_test`. They refuse any database whose name does not end in `_test`.
 
