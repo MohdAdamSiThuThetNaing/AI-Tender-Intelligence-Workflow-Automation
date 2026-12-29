@@ -5,14 +5,15 @@ import { one, q, tx, type Db, type Row } from './db';
 import { saveDocument } from './documents';
 import { enqueue } from './jobs';
 import { isAiError } from './label';
-import { findMatch } from './match';
+import { findMatch, namesAnother } from './match';
 import { ext, locate, parseEmail, parseFile, unzip, type InFile, type Parsed } from './parse';
 import { getSettings, type Settings } from './settings';
 import { normRef, similar, validTz, writtenTz, zonedToUtc } from './text';
 
 type Doc = InFile & { parsed: Parsed; id?: string };
 type Checked = { value: string; quote: string; page: number | null; filename: string };
-type Outcome = { tenderId?: string; code?: string; outcome: string; note: string };
+/** "wrong": the file names another tender than the chosen one, so nothing was changed. "otherId" is that tender, if it is registered. */
+type Outcome = { tenderId?: string; code?: string; outcome: string; note: string; wrong?: boolean; otherId?: string | null; says?: { title: string | null; reference: string | null; client: string | null } };
 
 /** Opens emails and ZIP files and reads every file inside. */
 async function open(f: InFile, reader: AiProvider, depth = 0): Promise<Doc[]> {
@@ -138,6 +139,10 @@ async function route(db: Db, a: Analysis, o: Opportunity, docs: Doc[], intake: R
   const change = a.category === 'addendum' || a.category === 'deadline_extension';
   const message = ['correspondence', 'go_no_go', 'outcome'].includes(a.category);
 
+  if (match && intake.target_tender_id === match.tender.id && !intake.confirmed_target) {
+    const says = { title: get('title'), reference: get('reference'), client: get('client') }, other = found?.certain && found.tender.id !== match.tender.id ? found.tender.id : null;
+    if (other || namesAnother(says, match.tender, change)) return { tenderId: match.tender.id, code: match.tender.code, outcome: 'needs_review', wrong: true, otherId: other, says, note: `This file seems to belong to another tender, not to ${match.tender.code}. Nothing was changed.` };
+  }
   if (match && !match.certain) return { tenderId: match.tender.id, code: match.tender.code, outcome: 'needs_review', note: `Possible duplicate of ${match.tender.code}. ${match.why}` };
   if (!match && (change || message) && !intake.force_new) return { outcome: 'needs_review', note: `${CATEGORIES[a.category]}, but no matching tender was found. Choose the tender it belongs to.` };
 

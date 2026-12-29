@@ -34,6 +34,7 @@ const STATUS: Record<string, [string, string]> = { queued: ['Waiting', ''], proc
 /** What a person can do when the system could not finish a file or an email alone. */
 export const Settle = ({ i, tenders, settle }: { i: any; tenders: { id: string; code: string; title: string }[]; settle: (id: string, a: object) => void }) => ['needs_review', 'failed'].includes(i.status) ? <div className="row">
   {i.status === 'failed' && <button onClick={() => settle(i.id, { action: 'retry' })}>Try again</button>}
+  {i.result?.some((r: any) => r.wrong) && <button onClick={() => settle(i.id, { action: 'confirm' })}>It does belong there</button>}
   {i.category && <select aria-label={`Tender for ${i.filename}`} defaultValue="" onChange={(e) => e.target.value && settle(i.id, { action: 'link', tenderId: e.target.value })}><option value="" disabled>Add to a tender…</option>{tenders.map((t) => <option key={t.id} value={t.id}>{t.code} {t.title}</option>)}</select>}
   {i.category && i.result.some((r: any) => r.outcome === 'needs_review') && <button onClick={() => settle(i.id, { action: 'create' })}>Register as new</button>}
   <button onClick={() => settle(i.id, { action: 'dismiss' })}>Dismiss</button></div> : null;

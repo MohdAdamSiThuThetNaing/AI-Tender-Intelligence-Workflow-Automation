@@ -23,11 +23,12 @@ Status codes: 400 invalid input, 401 not signed in, 403 role not allowed, 404 no
 | GET, POST `/api/reminders` | Reminders and absences. POST checks now | Signed in, POST: `tender.edit` |
 | POST `/api/cover` | `{"userId","standInId","from","to"}`. Sets a stand-in | Own absence, or `settings.manage` |
 | POST `/api/cover/{id}` | Ends a stand-in now | Own absence, or `settings.manage` |
-| POST `/api/intake/{id}` | `{"action":"retry"\|"dismiss"\|"create"}` or `{"action":"link","tenderId"}` | `tender.create` |
+| POST `/api/intake/{id}` | `{"action":"retry"\|"dismiss"\|"create"\|"confirm"}` or `{"action":"link","tenderId"}` | `tender.create` |
 | GET `/api/tenders` | Register. Query: `search`, `stage`, `closing` (days), `sort` | signed in |
 | POST `/api/tenders` | Register by hand: `title`, and optional `client`, `reference`, `closing`, `location`, `portfolio`, `scope` | `tender.create` |
 | GET `/api/tenders/{id}` | One tender with everything that belongs to it | signed in |
 | POST `/api/tenders/{id}/actions` | Every change to a tender, see below | depends on the action |
+| GET `/api/tenders/{id}/path` | What would turn the advice into Go. `?with=id,id` calculates only some of the steps. Nothing is saved | signed in |
 | GET `/api/tenders/{id}/compliance` | Compliance matrix as Excel | signed in |
 | GET `/api/tenders/{id}/folder` | Folders and files of the tender, read from the document library. 503 if the library cannot be reached | signed in |
 | GET `/api/documents/{id}` | Download a document | signed in |

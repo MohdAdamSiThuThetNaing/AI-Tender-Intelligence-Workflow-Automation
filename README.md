@@ -140,6 +140,9 @@ The names in the table are the default roles. An administrator can change who ma
 - **Search or ask:** Command K (or Ctrl K) finds a tender or passes a question to the assistant, from any page.
 - **Today:** a line of coming closing dates, and the path of each tender through the seven stages.
 - **Assistant:** answers questions about one tender or the whole register, shows its sources and respects permissions. Ask by typing or by voice, on Home too: the app writes down the question, then answers it in text. Voice needs AI and a microphone. A person can also ask the Watcher or the Analyst directly.
+- **Path to Go:** shows which changes would turn Hold or No-Go into Go, with the new score. It uses the scoring rules, not AI, and changes nothing.
+- **Decision brief:** one page for the person who decides, to print or save as PDF.
+- **Wrong tender check:** a file that names another tender is held back, and no date changes until a person confirms it.
 - **Evals and prompts:** the Improvement Agent learns from corrections in the background. It tests each lesson, and an administrator approves it before an agent uses it. Every version can be used again.
 
 ## Technology

@@ -10,6 +10,8 @@ import { Folder } from './folder';
 import { Addendum, BidCost, StandIn } from './improve';
 import { usePages } from './pager';
 import { Upload } from './today';
+import { Held } from './held';
+import { PathToGo } from './path';
 import { Fail, send } from './ui';
 import { Progress } from './working';
 
@@ -49,6 +51,7 @@ export function TenderView({ initial, portfolios, isAi }: { initial: any; portfo
     {!closed && <ol className="stages" aria-label="Progress">{FLOW.map(([k, l], i) => <li key={k} className={i < now ? 'past' : i === now ? `now ${first ? 'busy' : ''}` : ''} aria-current={i === now ? 'step' : undefined}><i aria-hidden="true">{i < now && <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2.600"><path d="M2 7.500l3.500 3.500L12 3.500" /></svg>}</i>{l}{i < now && <span className="sr"> (done)</span>}{i === now && <small>In progress</small>}</li>)}</ol>}</div>
     <Fail text={err} />
     {t.sync_status === 'failed' && <div className="note bad row between"><span>The folder is not up to date. {plain(d.jobError?.last_error)} {d.jobError?.status === 'queued' ? 'The system will try again by itself.' : ''} No document was lost.</span>{can['tender.edit'] && <button disabled={busy} onClick={() => run({ action: 'retry_sync' })}>Try again now</button>}</div>}
+    {d.held.map((h: any) => <Held key={h.id} h={h} t={t} closed={closed} done={() => { setWait(true); return load(); }} />)}
     {conflicts.map((c: any) => <div key={c.id} className="note warn stack"><strong>{LABEL[c.field] ?? c.field}: two sources disagree</strong><span>Current value: {show(c, c.old_value)}</span><span>{c.filename ?? 'Excel register'}: {show(c, c.new_value)}</span>{c.quote && <blockquote>“{c.quote}”</blockquote>}{can['tender.edit'] && !closed && <div className="row"><button disabled={busy} onClick={() => run({ action: 'resolve_change', changeId: c.id, accept: false })}>Keep the current value</button><button disabled={busy} onClick={() => run({ action: 'resolve_change', changeId: c.id, accept: true })}>Use the new value</button></div>}</div>)}
     <div className="cols">
       <div className="stack" style={{ gap: 20 }}>
@@ -130,11 +133,12 @@ function Overview({ d, run, busy, portfolios, closed }: { d: any; run: Run; busy
   const editor = d.permissions['tender.edit'] && !closed;
   const lists: [string, string][] = [['deliverables', 'Deliverables'], ['evaluation', 'Evaluation criteria'], ['qualifications', 'Qualifications and experience'], ['insurance', 'Insurance'], ['risks', 'Contract terms to watch']];
   return <>
-    {a && <section className="card"><div className="row between"><h2>Assessment</h2><span className="small soft">Made by: {plain(a.provider)}</span></div>
+    {a && <section className="card"><div className="row between"><h2>Assessment</h2><span className="row"><span className="small soft">Made by: {plain(a.provider)}</span><a className="btn" href={`/tenders/${t.id}/brief`}>Decision brief</a></span></div>
       <div className="row"><span className="score">{a.score ?? '–'}</span><span className={`tag big ${recTone(a.recommendation)}`} >{a.recommendation}</span></div>{a.score !== null && <span className="bar wide-bar" aria-hidden="true"><span style={{ width: `${a.score}%` }} /></span>}<p>{a.explanation}</p>
       {a.gaps.length > 0 && <div><h3>Gaps</h3><ul>{a.gaps.map((x: string, i: number) => <li key={i}>{x}</li>)}</ul></div>}{a.actions.length > 0 && <div><h3>What to do</h3><ul>{a.actions.map((x: string, i: number) => <li key={i}>{x}</li>)}</ul></div>}{a.risks.length > 0 && <div><h3>Risks</h3><ul>{a.risks.map((x: string, i: number) => <li key={i}>{x}</li>)}</ul></div>}
       <details><summary>How the score is calculated</summary><div className="scroll" tabIndex={0}><table><thead><tr><th scope="col">Criterion</th><th scope="col">Score</th><th scope="col">Weight</th><th scope="col">Reason</th></tr></thead><tbody>{a.criteria.map((c: any) => <tr key={c.key}><td>{c.label}</td><td className="num">{c.score ?? 'Not judged'}{c.score !== null && <span className="bar" aria-hidden="true"><span style={{ width: `${c.score}%` }} /></span>}</td><td className="num">{c.weight}</td><td>{c.reason}{c.evidence && <blockquote>{c.evidence}</blockquote>}</td></tr>)}</tbody></table></div></details>
       <p className="small soft">This is advice. A person makes the decision.</p></section>}
+    {a && <PathToGo tenderId={t.id} stamp={`${a.id}|${d.requirements.map((r: any) => r.status).join()}|${t.closing_at}`} />}
     <section className="card"><div className="row between"><h2>Details</h2>{editor && !edit && <button onClick={() => setEdit(true)}>Edit</button>}</div>
       {edit ? <form className="form" onSubmit={async (e) => { e.preventDefault(); const f = formData(e.currentTarget), orig: any = { closing: localIn(t.closing_at, t.timezone ?? 'UTC', t.closing_has_time), timezone: t.timezone ?? '' }; const ch = Object.fromEntries(Object.entries(f).filter(([k, v]) => v !== (orig[k] ?? t[k] ?? '')).map(([k, v]) => [k, v || null])); if (!Object.keys(ch).length || (await run({ action: 'edit', fields: ch }))) setEdit(false); }}>
         {fields.map((f) => <label key={f} className={['title', 'scope', 'submission_instructions'].includes(f) ? 'wide' : ''}>{LABEL[f]}{f === 'scope' || f === 'submission_instructions' ? <textarea name={f} defaultValue={t[f] ?? ''} /> : f === 'portfolio' ? <select name={f} defaultValue={t[f] ?? ''}><option value="">Not set</option>{portfolios.map((p) => <option key={p}>{p}</option>)}</select> : <input name={f} defaultValue={f === 'closing' ? localIn(t.closing_at, t.timezone ?? 'UTC', t.closing_has_time) : t[f] ?? ''} placeholder={f === 'closing' ? '2027-01-20 14:00' : f === 'publication_date' ? '2027-01-01' : ''} />}</label>)}

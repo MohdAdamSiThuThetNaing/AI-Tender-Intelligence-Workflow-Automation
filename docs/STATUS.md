@@ -30,7 +30,10 @@ Prices were checked on 24 December 2026. The Flash-Lite price comes from Google'
 - Four agents with their own prompt, model, switch, test and work list
 - Questions to a chosen agent, answered from its own records
 - Improvement Agent: lessons from corrections, tested before and after, approved by an administrator, with versions
-- 87 automated tests, including the 16 demonstration scenarios
+- A file that names another tender is held back until a person confirms it
+- Path to Go: the changes that would turn the advice into Go, calculated without AI
+- Decision brief: one A4 page for the person who decides, to print or save as PDF
+- 96 automated tests, including the 16 demonstration scenarios
 
 ## Known limitations
 

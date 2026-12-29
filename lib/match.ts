@@ -4,6 +4,16 @@ import { normRef, similar } from './text';
 /** "Stage 1" and "Stage 2", or 2026 and 2027, look alike but are often different tenders. */
 const numbers = (s?: string | null) => (s?.match(/\d+/g) ?? []).join(',');
 
+type Names = { reference?: string | null; title?: string | null; client?: string | null };
+/** Whether a file clearly names another tender than the one a person chose. A missing detail never counts against it. */
+export function namesAnother(file: Names, t: Names, change: boolean) {
+  const refs = !!normRef(file.reference) && !!normRef(t.reference);
+  if (refs && normRef(file.reference) === normRef(t.reference)) return false;
+  const client = !!file.client && !!t.client && similar(file.client, t.client) < 0.5, title = !!file.title && !!t.title && similar(file.title, t.title) < 0.6;
+  // Another document of the same client may have its own number. An addendum with another number may not.
+  return refs ? client || (title && change) : client && title;
+}
+
 export type Match = { tender: Row; certain: boolean; why: string };
 
 /** Looks for a tender that is already registered. Uses the file itself, reference number, client, title and source. */

@@ -1,5 +1,5 @@
 import { isPaused, pausedJobs } from './agents/run';
-import { can, mayDecide, type User } from './auth';
+import { can, mayDecide, visibility, type User } from './auth';
 import { bidCost, record } from './bid';
 import { getSettings } from './settings';
 import { q, one } from './db';
@@ -25,9 +25,14 @@ export async function tenderDetail(user: User, id: string) {
     one(`select last_error, status from jobs where payload->>'id' = $1::text and last_error is not null and status in ('queued','failed') order by id desc limit 1`, p),
   ]);
   const addenda = await q('select a.*, u.name as reader from addenda a left join users u on u.id = a.reviewed_by where tender_id = $1 order by a.created_at desc', p);
+  // Files that were added here but name another tender. The other tender is shown only to a person who may see it.
+  const v = await visibility(user, 't', 1);
+  const held = (await can(user, 'tender.create')) ? (await q(`select id, filename, result from intakes where target_tender_id = $1 and status = 'needs_review' and result @> '[{"wrong":true}]' order by created_at`, p)).map((i) => ({ id: i.id, filename: i.filename, ...i.result.find((x: any) => x.wrong) })) : [];
+  const others = held.length ? await q(`select t.id, t.code, t.title from tenders t where ${v.sql} and t.id = any($2)`, [v.param, held.map((h) => h.otherId).filter(Boolean)]) : [];
+  for (const h of held) { h.other = others.find((o) => o.id === h.otherId) ?? null; delete h.otherId; }
   const r = await record(), bid = bidCost(t, await getSettings(), r.won, r.lost);
   const [pursuit, formal] = [await mayDecide(user, 'pursuit', t), await mayDecide(user, 'formal', t)];
   const decide = { pursuit: pursuit && { instead: pursuit.instead?.name ?? null }, formal: formal && { instead: formal.instead?.name ?? null } };
   const permissions = Object.fromEntries(await Promise.all(Object.keys(PERMISSIONS).map(async (k) => [k, await can(user, k as Permission)]))) as Record<Permission, boolean>;
-  return { tender: t, documents, requirements, assessment: assessments[0] ?? null, decisions, changes, packages, audit, users, submission: submission ?? null, outcome: outcome ?? null, busy: pending!.n > 0, jobError: failedJob ?? null, seconds: Math.max(0, Math.round((Date.now() - +t.stage_since) / 1000)), usual: t.stage === 'identified' ? await usualTime('analyst') : null, addenda, bid, decide, analystPaused: await isPaused('analyst'), permissions };
+  return { tender: t, documents, requirements, assessment: assessments[0] ?? null, decisions, changes, packages, audit, users, submission: submission ?? null, outcome: outcome ?? null, busy: pending!.n > 0, jobError: failedJob ?? null, held, seconds: Math.max(0, Math.round((Date.now() - +t.stage_since) / 1000)), usual: t.stage === 'identified' ? await usualTime('analyst') : null, addenda, bid, decide, analystPaused: await isPaused('analyst'), permissions };
 }
