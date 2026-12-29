@@ -17,6 +17,9 @@ export const POST = api('tender.create', async ({ req, user }) => {
   }
   const tenderId = form.get('tenderId') ? z.uuid().parse(form.get('tenderId')) : undefined;
   if (tenderId) await loadTender(user, tenderId);
+  // Files that are chosen together have no order. Tenders are read first, then their addenda.
+  const late = (f: File) => /addend|amendment|corrigend|\badd[\s_-]*\d/i.test(f.name.replace(/_/g, ' '));
+  files.sort((a, b) => Number(late(a)) - Number(late(b)) || (late(a) ? a.name.localeCompare(b.name, 'en', { numeric: true }) : 0));
   const ids = [];
   for (const f of files) ids.push(await createIntake({ filename: f.name, content: Buffer.from(await f.arrayBuffer()) }, user.id, tenderId));
   return Response.json({ ids }, { status: 202 });

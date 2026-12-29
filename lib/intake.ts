@@ -5,7 +5,7 @@ import { one, q, tx, type Db, type Row } from './db';
 import { saveDocument } from './documents';
 import { enqueue } from './jobs';
 import { isAiError } from './label';
-import { addendumNo, baseRef, findMatch, namesAnother } from './match';
+import { addendumNo, baseRef, findMatch, names, namesAnother } from './match';
 import { ext, locate, parseEmail, parseFile, unzip, type InFile, type Parsed } from './parse';
 import { getSettings, type Settings } from './settings';
 import { figures, normRef, sameStatement, similar, validTz, writtenTz, zonedToUtc } from './text';
@@ -93,7 +93,8 @@ async function applyFacts(db: Db, t: Row, facts: Facts, ids: Map<string, string>
     for (const i of facts.lists[l] as any[]) if (!have.some((h) => sameStatement(h.text, i.text))) have.push({ ...i, documentId: ids.get(i.filename) });
     lists[l] = have;
   }
-  const reqs = await q('select text from requirements where tender_id = $1', [t.id], db);
+  // A replaced requirement does not come back with another copy of the old document. Only a later addendum can bring its wording back.
+  const reqs = await q('select text from requirements where tender_id = $1 and (replaced_at is null or not $2)', [t.id, addendum], db);
   let added = 0;
   for (const r of facts.requirements) {
     if (reqs.some((x) => sameStatement(x.text, r.text))) continue;
@@ -128,7 +129,7 @@ function replaces(a: { before: string | null; after: string }, requirement: stri
 /** Writes down what this addendum changed. All rows of one transaction carry the same time, which tells them apart from older ones. */
 async function noteAddendum(db: Db, t: Row, filename: string, amendments: Facts['amendments']) {
   const changes = await q(`select field, old_value as old, new_value as new, quote, status from changes where tender_id = $1 and created_at = now() and origin = 'addendum' and field <> 'requirements'`, [t.id], db);
-  const reqs = await q('select id, text, mandatory, created_at = now() as fresh from requirements where tender_id = $1', [t.id], db);
+  const reqs = await q('select id, text, mandatory, created_at = now() as fresh from requirements where tender_id = $1 and replaced_at is null', [t.id], db);
   const added = reqs.filter((r) => r.fresh).map(({ id, text, mandatory }) => ({ id, text, mandatory }));
   const recheck = reqs.filter((r) => !r.fresh).flatMap((r) => { const near = added.find((n) => similar(n.text, r.text) > 0.55)?.text ?? amendments.find((a) => replaces(a, r.text))?.after; return near ? [{ id: r.id, text: r.text, because: near }] : []; });
   const lists = (await one('select lists from tenders where id = $1', [t.id], db))!.lists;
@@ -163,7 +164,7 @@ async function route(db: Db, a: Analysis, o: Opportunity, docs: Doc[], intake: R
     if (other || namesAnother(says, match.tender, change)) return { tenderId: match.tender.id, code: match.tender.code, outcome: 'needs_review', wrong: true, otherId: other, says, note: `This file seems to belong to another tender, not to ${match.tender.code}. Nothing was changed.` };
   }
   if (match && !match.certain) return { tenderId: match.tender.id, code: match.tender.code, outcome: 'needs_review', note: `Possible duplicate of ${match.tender.code}. ${match.why}` };
-  if (!match && (change || message) && !intake.force_new) return { outcome: 'needs_review', note: `${CATEGORIES[a.category]}, but no matching tender was found. Choose the tender it belongs to.` };
+  if (!match && (change || message) && !intake.force_new) return { outcome: 'needs_review', note: `${CATEGORIES[a.category]}, but its tender is not registered yet. Add the tender document, and this file is read again by itself. Or choose the tender it belongs to.` };
 
   if (match) {
     const t = (await one('select * from tenders where id = $1 for update', [match.tender.id], db))!;
@@ -215,6 +216,7 @@ export async function processIntake(id: string) {
   const text = readable.map((d) => (docs.length > 1 ? `File: ${d.filename}\n` : '') + d.parsed.text).join('\n\n');
   const a = await provider.analyse({ text, filename: file.filename, portfolios: s.profile.portfolios });
 
+  const created: string[] = [];
   await tx(async (db) => {
     await q('select pg_advisory_xact_lock(7001)', [], db); // one at a time, so two uploads cannot both create the same tender
     let out: Outcome[] = [];
@@ -225,13 +227,32 @@ export async function processIntake(id: string) {
     } else if (a.category !== 'admin') {
       for (const o of a.opportunities) out.push(await route(db, a, o, docs, intake, s, provider.name));
     }
+    created.push(...out.flatMap((x) => (x.outcome === 'created' && x.tenderId ? [x.tenderId] : [])));
     const status = out.some((x) => x.outcome === 'needs_review') || (!out.length && a.category !== 'admin') ? 'needs_review' : 'done';
     const locked = docs.filter((d) => d.parsed.status !== 'ok').map((d) => `${d.filename}: ${d.parsed.error}`);
     await q(`update intakes set status = $2, category = $3, confidence = $4, reason = $5, provider = $6, result = $7, error = $8, updated_at = now() where id = $1`,
       [id, status, a.category, a.confidence, a.reason, provider.name, JSON.stringify(out), locked.join(' ') || null], db);
     note({ summary: [CATEGORIES[a.category] + '.', ...out.map((x) => x.note)].join(' '), tenderIds: [...new Set(out.flatMap((x) => (x.tenderId ? [x.tenderId] : [])))] });
   });
+  await readWaiting(created);
   });
+}
+
+/** Files do not always arrive in order. An addendum that came before its tender is read again as soon as that tender is registered. */
+export async function readWaiting(tenderIds: string[]) {
+  if (!tenderIds.length) return;
+  const tenders = (await q('select reference from tenders where id = any($1) and reference is not null', [tenderIds]));
+  if (!tenders.length) return;
+  const waiting = await q(`select i.id, i.filename, d.content from intakes i join documents d on d.id = i.document_id
+    where i.status = 'needs_review' and i.target_tender_id is null and not i.force_new and i.category in ('addendum','deadline_extension','correspondence','go_no_go','outcome')
+    and not exists (select 1 from jsonb_array_elements(i.result) r where r->>'tenderId' is not null) order by i.created_at limit 50`);
+  const found: { id: string; no: number }[] = [];
+  for (const w of waiting) {
+    const text = (await open({ filename: w.filename, content: w.content }, {} as AiProvider).catch(() => [] as Doc[])).map((d) => d.parsed.text).join('\n');
+    if (tenders.some((t) => names(text, t.reference))) found.push({ id: w.id, no: addendumNo(text, w.filename) ?? 0 });
+  }
+  // One after the other, so that Addendum 01 is read before Addendum 02.
+  for (const w of found.sort((a, b) => a.no - b.no)) await tx(async (db) => { if (await one(`update intakes set status = 'queued', updated_at = now() where id = $1 and status = 'needs_review' returning id`, [w.id], db)) await enqueue(db, 'intake', w.id); });
 }
 
 export async function createIntake(f: InFile, userId: string | null, targetTenderId?: string, inside?: Db) {
