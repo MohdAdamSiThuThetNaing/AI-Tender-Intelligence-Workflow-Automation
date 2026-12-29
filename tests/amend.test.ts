@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { reset, tenderBy, upload } from './helpers';
+import { act, get, reset, tenderBy, upload } from './helpers';
 import { pool, q } from '@/lib/db';
 import { sameStatement } from '@/lib/text';
 import { addendumNo, baseRef, findMatch, names } from '@/lib/match';
@@ -37,6 +37,19 @@ describe('an addendum finds its tender', () => {
   });
 });
 
+describe('files that arrive in the wrong order', () => {
+  beforeAll(() => reset());
+  it('reads waiting addenda again, in their own order, as soon as the tender is registered', async () => {
+    await upload({ 'x_Addendum_02.txt': add(2, '3 February 2027') }); await upload({ 'x_Addendum_01.txt': add(1, '1 February 2027') }); await upload({ 'other_Addendum_01.txt': add(1, '9 February 2027', 'RFP-SIM-NT-9999') });
+    expect((await q('select status from intakes')).map((x) => x.status)).toEqual(['needs_review', 'needs_review', 'needs_review']);
+    await upload({ 'rfp.txt': rfp('RFP-SIM-WA-2701', 'Precinct business case') });
+    expect((await tenderBy('RFP-SIM-WA-2701')).closing_at.toISOString()).toBe('2027-02-03T06:00:00.000Z');
+    expect(await q('select filename, status from intakes order by filename')).toMatchObject([{ filename: 'other_Addendum_01.txt', status: 'needs_review' }, { filename: 'rfp.txt', status: 'done' }, { filename: 'x_Addendum_01.txt', status: 'done' }, { filename: 'x_Addendum_02.txt', status: 'done' }]);
+    expect((await q(`select 1 from changes where status = 'conflict'`)).length).toBe(0);
+    expect((await q('select 1 from tenders')).length).toBe(1);
+  });
+});
+
 describe('what an addendum changes', () => {
   const f = (value: string | null = null, quote = value) => ({ value, quote }), prompts: string[] = [];
   const RFP = 'Price survey\nSV-2027-06\nStatistics Office\nIssued 11 January 2027\nCloses 10 February 2027, 2:30 pm AWST\nTotal fee not exceeding AUD 260,000 excluding GST\nCommit to 12 Apr-23 May 2027 collection window\nHold ISO 9001\nMethodology 35%\nThree workshops';
@@ -64,6 +77,29 @@ describe('what an addendum changes', () => {
     expect(x.recheck.map((r: any) => r.text).sort()).toEqual(['Commit to 12 Apr-23 May 2027 collection window', 'Total fee not exceeding AUD 260,000 excluding GST']);
     expect(t.publication_date).toBe('2027-01-11');
     expect(await q(`select 1 from changes where status = 'conflict'`)).toEqual([]);
+  });
+  it('takes a replaced requirement out of the work when a person confirms it, and can bring it back', async () => {
+    const t = await tenderBy('SV-2027-06'), [x] = await q('select * from addenda'), id = (s: string) => x.recheck.find((r: any) => r.text.includes(s)).id;
+    const list = async () => (await get(t.id)).requirements.map((r: any) => r.text).sort(), before = await list();
+    const press = (s: string, undo = false, who = 'coordinator') => act(who, t.id, { action: 'replace_requirement', addendumId: x.id, requirementId: id(s), undo });
+    expect((await press('260,000', false, 'pm')).status).toBe(403);
+    const iso = (await q(`select id from requirements where text = 'Hold ISO 9001'`))[0].id; // the addendum does not touch it, so it cannot be dropped this way
+    expect((await act('coordinator', t.id, { action: 'replace_requirement', addendumId: x.id, requirementId: iso })).status).toBe(400);
+
+    expect((await press('260,000')).status).toBe(200); expect((await press('260,000')).status).toBe(409);
+    expect(await list()).toEqual(['Commit to 12 Apr-23 May 2027 collection window', 'Hold ISO 9001', 'Total fee not exceeding AUD 280,000 excluding GST']);
+    expect((await press('23 May')).status).toBe(200); // the addendum named this change but added no requirement, so the new rule is added with its source
+    expect(await list()).toEqual(['Hold ISO 9001', 'M05 collection window: 12 April-30 May 2027 inclusive', 'Total fee not exceeding AUD 280,000 excluding GST']);
+    const d = await get(t.id), added = d.requirements.find((r: any) => r.text.startsWith('M05'));
+    expect(added).toMatchObject({ mandatory: true, quote: '12 April-30 May 2027 inclusive', filename: 'Survey_Addendum_01.txt' });
+    expect(d.replaced.length).toBe(2);
+    expect(JSON.stringify(d.assessment.actions)).not.toMatch(/260,000|23 May/);
+    expect(prompts.filter((p) => p.startsWith('Compare')).at(-1)).not.toContain('Total fee not exceeding AUD 260,000');
+    expect(d.audit.filter((a: any) => a.action === 'Requirement replaced').length).toBe(2);
+
+    await press('23 May', true); await press('260,000', true);
+    expect(await list()).toEqual(before);
+    expect((await get(t.id)).replaced).toEqual([]);
   });
   it('tells the Analyst what was replaced', () => { const p = prompts.filter((x) => x.startsWith('Compare')).at(-1)!; expect(p).toContain('"before":"12 April-23 May 2027 inclusive","now":"12 April-30 May 2027 inclusive"'); });
 });
