@@ -12,7 +12,7 @@ const fold = (s: string) => { let out = '', n = 0; for (const c of s) { const b 
 type Event = { uid: string; at: Date; allDay?: string; title: string; text: string; seq: number; hours: number };
 
 export function ics(events: Event[]) {
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Tender Buddy 2027//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Tender Buddy 2.7//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
   for (const e of events) {
     lines.push('BEGIN:VEVENT', `UID:${e.uid}@tender-buddy-2027`, `DTSTAMP:${stamp(new Date())}`, `SEQUENCE:${e.seq}`);
     if (e.allDay) { const next = new Date(Date.parse(e.allDay) + 86_400_000).toISOString().slice(0, 10); lines.push(`DTSTART;VALUE=DATE:${e.allDay.replace(/-/g, '')}`, `DTEND;VALUE=DATE:${next.replace(/-/g, '')}`); }

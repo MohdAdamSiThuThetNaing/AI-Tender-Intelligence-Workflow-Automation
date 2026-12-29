@@ -1,4 +1,4 @@
-# Tender Buddy 2027
+# Tender Buddy 2.7
 
 A web application that takes a tender from the first email to the final result. It reads tender documents, checks them against a company profile, advises **Go, Hold or No-Go**, and guides the team through approval, proposal preparation, submission and outcome.
 

@@ -9,7 +9,7 @@ export function card(lines: Line[]) {
     $schema: 'http://adaptivecards.io/schemas/adaptive-card.json', type: 'AdaptiveCard', version: '1.4',
     body: [run(lines.length === 1 ? 'A tender needs you' : `${lines.length} tenders need you`, { size: 'Large', weight: 'Bolder' }),
       ...lines.map((l) => ({ type: 'Container', separator: true, spacing: 'Medium', items: [run(l.title, { weight: 'Bolder' }), run(l.text, l.urgent ? { color: 'Attention' } : {}), run(`For: ${l.people}`, { isSubtle: true })] }))],
-    ...(app ? { actions: [{ type: 'Action.OpenUrl', title: 'Open Tender Buddy 2027', url: lines.length === 1 ? app + lines[0].path : app }] } : {}),
+    ...(app ? { actions: [{ type: 'Action.OpenUrl', title: 'Open Tender Buddy 2.7', url: lines.length === 1 ? app + lines[0].path : app }] } : {}),
   } }] };
 }
 
