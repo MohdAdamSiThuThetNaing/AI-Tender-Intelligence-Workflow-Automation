@@ -58,7 +58,8 @@ export async function assessTender(id: string) {
   const provider = agentAi('analyst', s);
   return track('analyst', { label: `${t.code} ${t.title}`, tenderIds: [id] }, async (note) => {
   note({ summary: '', provider: provider.name });
-  const facts = { title: t.title, client: t.client, location: t.location, project_type: t.project_type, scope: t.scope, closing: t.closing_at, lists: t.lists };
+  const addenda = (await q('select filename, items from addenda where tender_id = $1 order by created_at', [id])).map((a) => ({ file: a.filename, changes: a.items.filter((x: any) => x.list === 'amendment').map((x: any) => ({ what: x.what, before: x.before, now: x.after })) })).filter((a) => a.changes.length);
+  const facts = { title: t.title, client: t.client, location: t.location, project_type: t.project_type, scope: t.scope, closing: t.closing_at, lists: t.lists, ...(addenda.length ? { addenda } : {}) };
   const j = await provider.judge({ tender: facts, requirements: reqs.map(({ id, text, mandatory }) => ({ id, text, mandatory })), profile: s.profile });
   const verdict = new Map(j.requirements.map((r) => [r.id, r]));
 

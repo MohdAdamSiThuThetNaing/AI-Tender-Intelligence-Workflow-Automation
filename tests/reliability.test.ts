@@ -17,7 +17,7 @@ import { locate, parseFile } from '@/lib/parse';
 import { buildSamples } from '@/lib/samples';
 import { DEFAULTS } from '@/lib/settings';
 import { simulated } from '@/lib/sharepoint/simulated';
-import { zonedToUtc } from '@/lib/text';
+import { writtenTz, zonedToUtc } from '@/lib/text';
 
 let S: Record<string, Buffer>;
 const pick = (n: string) => S[Object.keys(S).find((x) => x.startsWith(n))!];
@@ -25,6 +25,18 @@ const doc = (...l: string[]) => Buffer.from(l.join('\n'));
 beforeAll(async () => { S = await buildSamples(); });
 beforeEach(reset);
 afterAll(() => pool().end());
+
+describe('timezones written in a document', () => {
+  it('reads the names and offsets of all Australian zones, and never reads "UTC+10:30" as UTC', () => {
+    const at = (quote: string, local: string) => { const z = writtenTz(quote); return z ? zonedToUtc(local, z).toISOString() : null; };
+    expect(at('8 February 2027, 3:00 pm ACDT (UTC+10:30)', '2027-02-08T15:00')).toBe('2027-02-08T04:30:00.000Z');
+    expect(at('25 January 2027, 2:00 pm AWST (UTC+08:00)', '2027-01-25T14:00')).toBe('2027-01-25T06:00:00.000Z');
+    expect(at('2 February 2027, 12:00 pm AEDT (UTC+11:00)', '2027-02-02T12:00')).toBe('2027-02-02T01:00:00.000Z');
+    expect(at('5 May 2027, 3:00 pm (UTC+8)', '2027-05-05T15:00')).toBe('2027-05-05T07:00:00.000Z');
+    expect(at('5 May 2027, 3:00 pm UTC', '2027-05-05T15:00')).toBe('2027-05-05T15:00:00.000Z');
+    expect(at('5 May 2027, 3:00 pm', '2027-05-05T15:00')).toBeNull();
+  });
+});
 
 describe('files that cannot be read', () => {
   it('reports damaged, empty and locked files, and creates nothing', async () => {

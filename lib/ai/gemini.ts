@@ -17,7 +17,7 @@ Never invent anything. When the document does not state something, return null o
 async function call(parts: object[], schema: z.ZodType | undefined, model: string): Promise<string> {
   const generationConfig: any = { temperature: 0 };
   if (schema) {
-    const { $schema, ...js } = z.toJSONSchema(schema, { override: ({ jsonSchema: s }: any) => { if (s.anyOf?.length === 2 && s.anyOf[1].type === 'null') { const a = s.anyOf[0]; delete s.anyOf; Object.assign(s, a, { type: [a.type, 'null'] }); } } }) as any;
+    const { $schema, ...js } = z.toJSONSchema(schema, { override: ({ jsonSchema: s }: any) => { if (s.properties?.amendments && !s.required?.includes('amendments')) s.required = [...(s.required ?? []), 'amendments']; if (s.anyOf?.length === 2 && s.anyOf[1].type === 'null') { const a = s.anyOf[0]; delete s.anyOf; Object.assign(s, a, { type: [a.type, 'null'] }); } } }) as any;
     generationConfig.responseFormat = { text: { mimeType: 'APPLICATION_JSON', schema: js } };
   }
   let last = '';

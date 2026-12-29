@@ -35,7 +35,7 @@ Prices were checked on 24 December 2026. The Flash-Lite price comes from Google'
 - Decision brief: one A4 page for the person who decides, to print or save as PDF
 - Approvals and calendar pages, with a warning about dates that clash
 - User management with a first password that must be changed, an audit log page with Excel export, system health, and a monthly AI budget
-- 104 automated tests, including the 16 demonstration scenarios
+- 111 automated tests, including the 16 demonstration scenarios
 
 ## Known limitations
 
@@ -44,7 +44,8 @@ Prices were checked on 24 December 2026. The Flash-Lite price comes from Google'
 - SharePoint, WorkflowMax and the proposal application are simulated. Only the mailbox uses Microsoft Graph.
 - **The Microsoft 365 mailbox has been tested only against a local stand-in for Microsoft Graph**, not yet with a real account.
 - **Reminders in Microsoft Teams have been tested only against a local stand-in**, not yet with a real channel.
-- "Check these again" in an addendum compares the wording of requirements. It can miss one, so a person reads the addendum itself.
+- "Check these again" in an addendum compares wording, numbers and the old text that the addendum names. A replaced requirement stays in the list until a person has checked it. The Analyst is told about the change.
+- An addendum that arrives after a newer one does not change the closing date by itself. A person chooses.
 - The watcher asks for new email every 15 seconds. Microsoft push notifications are not used, because they need a public web address.
 - Sign-in uses email and password. Entra ID is not connected.
 - Outlook `.msg` files and old `.doc` and `.xls` files are not supported.

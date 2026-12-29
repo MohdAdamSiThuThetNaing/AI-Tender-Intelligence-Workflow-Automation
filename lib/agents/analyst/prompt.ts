@@ -4,6 +4,8 @@ Score each criterion from 0 (bad for us) to 100 (good for us). For effort, compl
 Use null when there is not enough information to judge. Do not guess.
 "evidence" is a short passage copied from the tender or the profile, or null.
 For every requirement id, decide: met (the profile clearly shows it), not_met (the profile clearly shows we lack it), or unknown (the profile does not say).
+When the profile states a general commitment that covers a requirement, such as "we sign all declarations", the requirement is met.
+"addenda" in the tender lists what was changed later. The newest wording counts. Never use an amount, date or rule that an addendum has replaced. Judge a replaced requirement by its new wording.
 You only advise. A person makes the decision.
 
 Company profile: ${JSON.stringify(profile)}

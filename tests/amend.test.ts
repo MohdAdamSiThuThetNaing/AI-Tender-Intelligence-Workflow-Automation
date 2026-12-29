@@ -1,0 +1,69 @@
+import { createServer } from 'node:http';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { reset, tenderBy, upload } from './helpers';
+import { pool, q } from '@/lib/db';
+import { sameStatement } from '@/lib/text';
+import { addendumNo, baseRef, findMatch, names } from '@/lib/match';
+
+const rfp = (ref: string, title: string) => Buffer.from(`Tender title: ${title}\nReference number: ${ref}\nClient: Harbour Shire Council\nClosing date: 25 January 2027 at 2:00 pm AWST\n\nMandatory requirements\n- Tenderers must hold ISO 9001 certification.`);
+const add = (no: number, date: string, ref = 'RFP-SIM-WA-2701') => Buffer.from(`Addendum ${no}\nTender title: Precinct business case\nReference number: ${ref}\nClient: Harbour Shire Council\nNew closing date: ${date} at 2:00 pm AWST`);
+
+describe('an addendum finds its tender', () => {
+  beforeAll(async () => { await reset(); await upload({ 'a.txt': rfp('RFP-SIM-WA-2701', 'Precinct business case'), 'b.txt': rfp('RFP-SIM-WA-27011', 'Water tower survey') }); });
+
+  it('knows that "RFP-7 / ADD-01" is an amendment of RFP-7', () => {
+    for (const x of ['RFP-SIM-WA-2701 / ADD-01', 'RFP-SIM-WA-2701 Addendum 2', 'RFP-SIM-WA-2701-ADD-01', 'RFP-SIM-WA-2701 (Amendment No. 1)', 'RFP-SIM-WA-2701']) expect(baseRef(x)).toBe('RFP-SIM-WA-2701');
+    expect(baseRef('ADD-2027-5')).toBe('ADD-2027-5');
+    expect(names('This changes RFP SIM WA 2701 / ADD-01.', 'RFP-SIM-WA-2701')).toBe(true);
+    expect(names('This changes RFP-SIM-WA-27011.', 'RFP-SIM-WA-2701')).toBe(false);
+    expect(names('On page 12 of 40', '12')).toBe(false);
+    expect([addendumNo('[[page 1]]\nRFP-1 / ADD-02 | Tender amendment\nas amended by ADD-01', 'x.pdf'), addendumNo('', 'Survey_Addendum_01.pdf'), addendumNo('Additional 5 pages', 'x.pdf')]).toEqual([2, 1, null]);
+  });
+  it('finds it whatever the AI returns: a longer number, or only the heading of the addendum', async () => {
+    const text = 'RFP-SIM-WA-2701 / ADD-01 | Tender amendment', find = (o: object) => findMatch(undefined, { hashes: ['x'], ...o });
+    expect((await find({ reference: 'RFP-SIM-WA-2701 / ADD-01', title: 'Closing date extension', client: 'Harbour Shire Council' }))?.tender.reference).toBe('RFP-SIM-WA-2701');
+    expect(await find({ title: 'Closing date extension', text })).toMatchObject({ certain: true, tender: { reference: 'RFP-SIM-WA-2701' } });
+    expect(await find({ reference: 'ADD-01', text })).toMatchObject({ certain: true, tender: { reference: 'RFP-SIM-WA-2701' } });
+    expect(await find({ title: 'Closing date extension', text: 'RFP-SIM-WA-2701 and RFP-SIM-WA-27011' })).toBeNull();
+    expect(await find({ title: 'Closing date extension', text: 'RFP-SIM-QLD-9' })).toBeNull();
+  });
+  it('does not let an older addendum bring back an old date', async () => {
+    const closing = async () => (await tenderBy('RFP-SIM-WA-2701')).closing_at.toISOString();
+    await upload({ 'add2.txt': add(2, '3 February 2027') }); expect(await closing()).toBe('2027-02-03T06:00:00.000Z');
+    await upload({ 'add1.txt': add(1, '1 February 2027') }); expect(await closing()).toBe('2027-02-03T06:00:00.000Z');
+    expect((await q(`select new_value from changes where field = 'closing' and status = 'conflict'`)).map((x) => x.new_value)).toEqual(['2027-02-01T06:00:00.000Z']);
+    await upload({ 'add3.txt': add(3, '5 February 2027') }); expect(await closing()).toBe('2027-02-05T06:00:00.000Z');
+    expect((await q('select 1 from tenders')).length).toBe(2);
+  });
+});
+
+describe('what an addendum changes', () => {
+  const f = (value: string | null = null, quote = value) => ({ value, quote }), prompts: string[] = [];
+  const RFP = 'Price survey\nSV-2027-06\nStatistics Office\nIssued 11 January 2027\nCloses 10 February 2027, 2:30 pm AWST\nTotal fee not exceeding AUD 260,000 excluding GST\nCommit to 12 Apr-23 May 2027 collection window\nHold ISO 9001\nMethodology 35%\nThree workshops';
+  const ADD = 'SV-2027-06 / ADD-01\nPrice survey\nStatistics Office\nIssued 26 January 2027\nTotal fee not exceeding AUD 280,000 excluding GST\n12 April-30 May 2027 inclusive\nMethodology 30%\nFour workshops';
+  const fields = (o: object) => ({ title: f('Price survey'), reference: f('SV-2027-06'), client: f('Statistics Office'), publication_date: f(), closing: f(), timezone: f(), location: f(), project_type: f(), portfolio: f(), scope: f(), submission_instructions: f(), ...o });
+  const lists = (evaluation: string[], deliverables: string[]) => { const l = (x: string[]) => x.map((text) => ({ text, quote: text })); return { evaluation: l(evaluation), deliverables: l(deliverables), qualifications: [], insurance: [], risks: [] }; };
+  const need = (text: string) => ({ text, quote: text, category: 'other', mandatory: true });
+  const reply = (p: string) => p.startsWith('Compare') ? { criteria: [], requirements: [], risks: [], gaps: [], actions: [], summary: '' }
+    : p.includes('ADD-01') ? { category: 'addendum', confidence: 1, reason: 'r', opportunities: [{ fields: fields({ reference: f('SV-2027-06 / ADD-01'), publication_date: f('2027-01-26', '26 January 2027') }), lists: lists(['Methodology 30%'], ['Four workshops']), requirements: [need('Total fee not exceeding AUD 280,000 excluding GST')],
+      amendments: [{ what: 'M05 collection window', before: '12 April-23 May 2027 inclusive', after: '12 April-30 May 2027 inclusive', quote: '12 April-30 May 2027 inclusive' }, { what: 'Invented', before: null, after: 'Free lunch', quote: 'Lunch is free' }] }] }
+      : { category: 'new_tender', confidence: 1, reason: 'r', opportunities: [{ fields: fields({ publication_date: f('2027-01-11', '11 January 2027'), closing: f('2027-02-10T14:30', '10 February 2027, 2:30 pm AWST') }), lists: lists(['Methodology 35%'], ['Three workshops']), requirements: [need('Total fee not exceeding AUD 260,000 excluding GST'), need('Commit to 12 Apr-23 May 2027 collection window'), need('Hold ISO 9001')], amendments: [] }] };
+  const server = createServer((req, res) => { let b = ''; req.on('data', (d) => (b += d)); req.on('end', () => { const p = JSON.parse(b).contents[0].parts[0].text; prompts.push(p); res.end(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(reply(p)) }] } }] })); }); });
+  beforeAll(async () => { await reset(); await new Promise<void>((r) => server.listen(0, r)); process.env.GEMINI_API_KEY = 'x'; process.env.GEMINI_BASE_URL = `http://127.0.0.1:${(server.address() as any).port}`; await upload({ 'rfp.txt': Buffer.from(RFP) }); await upload({ 'Survey_Addendum_01.txt': Buffer.from(ADD) }); });
+  afterAll(async () => { delete process.env.GEMINI_API_KEY; delete process.env.GEMINI_BASE_URL; server.close(); await pool().end(); });
+
+  it('does not take another number for a repeat', () => {
+    expect(sameStatement('Total fee not exceeding AUD 260,000', 'Total fee not exceeding AUD 280,000')).toBe(false);
+    expect(sameStatement('Total fee not exceeding AUD 260,000', 'Total fee not exceeding AUD 260 000.')).toBe(true);
+    expect(sameStatement('Risk and data governance 10%', 'Risk and data governance 15%')).toBe(false);
+  });
+  it('records every change, and marks the old rules for a new check', async () => {
+    const [x] = await q('select * from addenda'), t = await tenderBy('SV-2027-06');
+    expect(x.added.map((r: any) => r.text)).toEqual(['Total fee not exceeding AUD 280,000 excluding GST']);
+    expect(x.items.map((i: any) => i.text)).toEqual(['M05 collection window: 12 April-30 May 2027 inclusive', 'Four workshops', 'Methodology 30%']); // the invented one has no source, so it is left out
+    expect(x.recheck.map((r: any) => r.text).sort()).toEqual(['Commit to 12 Apr-23 May 2027 collection window', 'Total fee not exceeding AUD 260,000 excluding GST']);
+    expect(t.publication_date).toBe('2027-01-11');
+    expect(await q(`select 1 from changes where status = 'conflict'`)).toEqual([]);
+  });
+  it('tells the Analyst what was replaced', () => { const p = prompts.filter((x) => x.startsWith('Compare')).at(-1)!; expect(p).toContain('"before":"12 April-23 May 2027 inclusive","now":"12 April-30 May 2027 inclusive"'); });
+});

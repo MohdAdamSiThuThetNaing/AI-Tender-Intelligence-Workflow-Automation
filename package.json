@@ -15,7 +15,8 @@
     "build": "next build",
     "start": "next start -p 3100",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "accuracy": "tsx --env-file=.env.local scripts/accuracy.ts"
   },
   "dependencies": {
     "exceljs": "^4.4.0",

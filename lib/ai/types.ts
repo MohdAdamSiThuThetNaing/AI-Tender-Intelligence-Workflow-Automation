@@ -18,6 +18,8 @@ export const Opportunity = z.object({
   fields: z.object(Object.fromEntries(FIELDS.map((f) => [f, field])) as Record<Field, typeof field>),
   lists: z.object(Object.fromEntries(LISTS.map((l) => [l, z.array(item)])) as Record<ListKey, z.ZodArray<typeof item>>),
   requirements: z.array(z.object({ text: z.string(), quote: z.string(), category: z.string(), mandatory: z.boolean() })),
+  /** Only for an addendum: every provision that it changes, with the old and the new wording. The model is always asked for it (see gemini.ts). */
+  amendments: z.array(z.object({ what: z.string(), before: z.string().nullable(), after: z.string(), quote: z.string() })).optional(),
 });
 export type Opportunity = z.infer<typeof Opportunity>;
 

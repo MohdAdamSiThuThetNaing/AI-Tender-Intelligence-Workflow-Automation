@@ -14,6 +14,11 @@ export function similar(a?: string | null, b?: string | null) {
   return n ? (2 * hit) / n : 0;
 }
 
+/** The numbers in a text. "AUD 260,000" gives 260000. */
+export const figures = (s?: string | null) => ((s ?? '').replace(/(\d)[, ](?=\d{3}\b)/g, '$1').match(/\d+(?:\.\d+)?/g) ?? []);
+/** The same statement in almost the same words. Another number makes it another statement: a fee limit of 260,000 is not one of 280,000. */
+export const sameStatement = (a: string, b: string) => similar(a, b) > 0.92 && figures(a).sort().join() === figures(b).sort().join();
+
 /** "2027-01-20T14:00" on a wall clock in tz -> the exact moment in UTC. */
 export function zonedToUtc(local: string, tz: string): Date {
   const m = local.match(/^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d))?/);
@@ -27,8 +32,19 @@ export function zonedToUtc(local: string, tz: string): Date {
   return new Date(t);
 }
 /** A timezone written beside the closing time wins over anything guessed from the location. */
-const WRITTEN: Record<string, string> = { AEST: 'Australia/Brisbane', AEDT: 'Etc/GMT-11', AWST: 'Australia/Perth', ACST: 'Australia/Darwin', NZST: 'Etc/GMT-12', NZDT: 'Etc/GMT-13', ICT: 'Asia/Bangkok', UTC: 'UTC', GMT: 'UTC' };
-export const writtenTz = (quote: string) => WRITTEN[quote.match(/\b(AEST|AEDT|AWST|ACST|NZST|NZDT|ICT|UTC|GMT)\b/)?.[1] ?? ''];
+const WRITTEN: Record<string, string> = { AEST: 'Australia/Brisbane', AEDT: 'Etc/GMT-11', AWST: 'Australia/Perth', ACST: 'Australia/Darwin', ACDT: 'Australia/Adelaide', NZST: 'Etc/GMT-12', NZDT: 'Etc/GMT-13', ICT: 'Asia/Bangkok' };
+const HALF: Record<string, string> = { '+5:30': 'Asia/Kolkata', '+6:30': 'Asia/Yangon', '+9:30': 'Australia/Darwin', '+10:30': 'Australia/Adelaide' };
+/** A name such as ACDT comes first. "UTC+10:30" is an offset and must never be read as plain UTC. */
+export function writtenTz(quote: string) {
+  const name = quote.match(/\b(AEST|AEDT|AWST|ACST|ACDT|NZST|NZDT|ICT)\b/)?.[1];
+  if (name) return WRITTEN[name];
+  const m = quote.match(/\b(?:UTC|GMT)\b(?:\s*([+\u2212-])\s*(\d{1,2})(?::?(\d\d))?)?/);
+  if (!m) return undefined;
+  if (!m[1] || (+m[2] === 0 && !+(m[3] ?? 0))) return 'UTC';
+  const plus = m[1] === '+';
+  if (+(m[3] ?? 0)) return HALF[`${plus ? '+' : '-'}${+m[2]}:${m[3]}`];
+  return +m[2] <= 12 || (plus && +m[2] <= 14) ? `Etc/GMT${plus ? '-' : '+'}${+m[2]}` : undefined; // the sign is the other way round in these names
+}
 /** The date and time on the clock in tz, as YYYY-MM-DDTHH:MM. */
 export function wallClock(d: Date, tz: string) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(d).map((x) => [x.type, x.value]));

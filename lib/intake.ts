@@ -5,10 +5,10 @@ import { one, q, tx, type Db, type Row } from './db';
 import { saveDocument } from './documents';
 import { enqueue } from './jobs';
 import { isAiError } from './label';
-import { findMatch, namesAnother } from './match';
+import { addendumNo, baseRef, findMatch, namesAnother } from './match';
 import { ext, locate, parseEmail, parseFile, unzip, type InFile, type Parsed } from './parse';
 import { getSettings, type Settings } from './settings';
-import { normRef, similar, validTz, writtenTz, zonedToUtc } from './text';
+import { figures, normRef, sameStatement, similar, validTz, writtenTz, zonedToUtc } from './text';
 
 type Doc = InFile & { parsed: Parsed; id?: string };
 type Checked = { value: string; quote: string; page: number | null; filename: string };
@@ -47,7 +47,8 @@ function check(o: Opportunity, docs: Doc[]) {
   }
   const lists = Object.fromEntries(LISTS.map((l) => [l, o.lists[l].flatMap((i) => { const at = find(i.quote); if (!at) rejected.push(l); return at ? [{ text: i.text, quote: i.quote, ...at }] : []; })]));
   const requirements = o.requirements.flatMap((r) => { const at = find(r.quote); if (!at) rejected.push('requirement'); return at ? [{ ...r, ...at }] : []; });
-  return { fields, lists, requirements, rejected };
+  const amendments = (o.amendments ?? []).flatMap((a) => { const at = find(a.quote); if (!at) rejected.push('amendment'); return at && a.after.trim() ? [{ ...a, ...at }] : []; });
+  return { fields, lists, requirements, amendments, rejected };
 }
 type Facts = ReturnType<typeof check>;
 
@@ -57,7 +58,7 @@ const COMPARED: Field[] = ['reference', 'client', 'publication_date', 'closing']
 export const TENDER_COLUMNS = new Set([...Object.values(COLUMN), 'closing_at', 'closing_has_time', 'timezone', 'timezone_assumed']);
 
 /** Writes what a document says into a tender. "addendum" replaces the closing date; other documents only fill gaps and report conflicts. */
-async function applyFacts(db: Db, t: Row, facts: Facts, ids: Map<string, string>, addendum: boolean, s: Settings, provider: string, fresh: boolean) {
+async function applyFacts(db: Db, t: Row, facts: Facts, ids: Map<string, string>, addendum: boolean, s: Settings, provider: string, fresh: boolean, newer: number | false = false) {
   const set: Row = {}, evidence: Row = { ...t.evidence };
   const note: string[] = [];
   const proof = (c: Checked) => ({ documentId: ids.get(c.filename), filename: c.filename, quote: c.quote, page: c.page, provider });
@@ -71,29 +72,31 @@ async function applyFacts(db: Db, t: Row, facts: Facts, ids: Map<string, string>
     const at = zonedToUtc(f.closing.value, tz), hasTime = f.closing.value.includes('T');
     // An addendum that gives only a new date keeps no old time: the time must be stated again or checked.
     const old = t.closing_at ? new Date(t.closing_at) : null;
-    if (!old || (addendum && +old !== +at)) {
+    if (newer && old && +old !== +at) { await change('closing', old.toISOString(), at.toISOString(), f.closing, 'conflict'); note.push(`closing date not changed, because Addendum ${newer} is already applied`); }
+    else if (!old || (addendum && +old !== +at)) {
       Object.assign(set, { closing_at: at, closing_has_time: hasTime, timezone: tz, timezone_assumed: !written && !f.timezone && (!t.timezone || t.timezone_assumed) });
       evidence.closing = proof(f.closing);
       if (!fresh) { await change('closing', old?.toISOString(), at.toISOString(), f.closing); note.push('closing date updated'); }
     } else if (old && +old !== +at) { await change('closing', old.toISOString(), at.toISOString(), f.closing, 'conflict'); note.push('closing date conflicts'); }
   }
   for (const [field, col] of Object.entries(COLUMN) as [Field, string][]) {
-    const c = f[field];
+    // An addendum has its own issue date. That is not a new publication date of the tender.
+    const c = addendum && field === 'publication_date' ? undefined : f[field];
     if (!c || (fresh && field === 'title')) { if (c) evidence[field] = proof(c); continue; }
     if (t[col] === null || t[col] === '') { set[col] = c.value; evidence[field] = proof(c); if (!fresh) { await change(field, null, c.value, c); note.push(`${field.replace(/_/g, ' ')} added`); } continue; }
-    const same = field === 'reference' ? normRef(t[col]) === normRef(c.value) : field === 'client' ? similar(t[col], c.value) > 0.7 : t[col] === c.value;
+    const same = field === 'reference' ? normRef(baseRef(t[col])) === normRef(baseRef(c.value)) : field === 'client' ? similar(t[col], c.value) > 0.7 : t[col] === c.value;
     if (COMPARED.includes(field) && !same) { await change(field, t[col], c.value, c, 'conflict'); note.push(`${field} conflicts`); }
   }
   const lists: Row = { ...t.lists };
   for (const l of LISTS) {
-    const have: any[] = lists[l] ?? [];
-    for (const i of facts.lists[l] as any[]) if (!have.some((h) => similar(h.text, i.text) > 0.92)) have.push({ ...i, documentId: ids.get(i.filename) });
+    const have: any[] = [...(lists[l] ?? [])];
+    for (const i of facts.lists[l] as any[]) if (!have.some((h) => sameStatement(h.text, i.text))) have.push({ ...i, documentId: ids.get(i.filename) });
     lists[l] = have;
   }
   const reqs = await q('select text from requirements where tender_id = $1', [t.id], db);
   let added = 0;
   for (const r of facts.requirements) {
-    if (reqs.some((x) => similar(x.text, r.text) > 0.92)) continue;
+    if (reqs.some((x) => sameStatement(x.text, r.text))) continue;
     await q('insert into requirements (tender_id, text, category, mandatory, document_id, quote, page) values ($1,$2,$3,$4,$5,$6,$7)', [t.id, r.text, r.category, r.mandatory, ids.get(r.filename), r.quote, r.page], db);
     reqs.push(r); added++;
   }
@@ -107,14 +110,30 @@ async function applyFacts(db: Db, t: Row, facts: Facts, ids: Map<string, string>
   return note;
 }
 
+/** The number of a later addendum that has already set the closing date. Files do not always arrive in order. */
+async function newerAddendum(db: Db, tenderId: string, no: number | null, own: string[]): Promise<number | false> {
+  if (no === null) return false;
+  const past = await q(`select d.filename, d.text from changes c join documents d on d.id = c.document_id where c.tender_id = $1 and c.origin = 'addendum' and c.field = 'closing' and c.status = 'applied' and d.id <> all($2::uuid[])`, [tenderId, own], db);
+  const top = Math.max(0, ...past.map((p) => addendumNo(p.text ?? '', p.filename) ?? 0));
+  return top > no ? top : false;
+}
+
+/** Whether an older requirement states what this amendment replaces: the same old wording, or a number that the new wording no longer has. */
+function replaces(a: { before: string | null; after: string }, requirement: string) {
+  if (!a.before) return false;
+  const now = new Set(figures(a.after)), have = new Set(figures(requirement));
+  return similar(a.before, requirement) > 0.55 || figures(a.before).some((n) => n.length > 1 && !/^20\d\d$/.test(n) && !now.has(n) && have.has(n));
+}
+
 /** Writes down what this addendum changed. All rows of one transaction carry the same time, which tells them apart from older ones. */
-async function noteAddendum(db: Db, t: Row, filename: string) {
+async function noteAddendum(db: Db, t: Row, filename: string, amendments: Facts['amendments']) {
   const changes = await q(`select field, old_value as old, new_value as new, quote, status from changes where tender_id = $1 and created_at = now() and origin = 'addendum' and field <> 'requirements'`, [t.id], db);
   const reqs = await q('select id, text, mandatory, created_at = now() as fresh from requirements where tender_id = $1', [t.id], db);
   const added = reqs.filter((r) => r.fresh).map(({ id, text, mandatory }) => ({ id, text, mandatory }));
-  const recheck = reqs.filter((r) => !r.fresh).flatMap((r) => { const near = added.find((n) => similar(n.text, r.text) > 0.55); return near ? [{ id: r.id, text: r.text, because: near.text }] : []; });
+  const recheck = reqs.filter((r) => !r.fresh).flatMap((r) => { const near = added.find((n) => similar(n.text, r.text) > 0.55)?.text ?? amendments.find((a) => replaces(a, r.text))?.after; return near ? [{ id: r.id, text: r.text, because: near }] : []; });
   const lists = (await one('select lists from tenders where id = $1', [t.id], db))!.lists;
-  const items = LISTS.flatMap((l) => (lists[l] ?? []).slice((t.lists[l] ?? []).length).map((x: any) => ({ list: l, text: x.text })));
+  const items = [...amendments.map(({ what, before, after, quote }) => ({ list: 'amendment', text: `${what}: ${after}`, what, before, after, quote })),
+    ...LISTS.flatMap((l) => (lists[l] ?? []).slice((t.lists[l] ?? []).length).map((x: any) => ({ list: l, text: x.text })))];
   await q('insert into addenda (tender_id, filename, changes, added, recheck, items, after_go) values ($1,$2,$3,$4,$5,$6,$7)', [t.id, filename, JSON.stringify(changes), JSON.stringify(added), JSON.stringify(recheck), JSON.stringify(items), t.formal_decision === 'go'], db);
 }
 
@@ -131,13 +150,13 @@ async function route(db: Db, a: Analysis, o: Opportunity, docs: Doc[], intake: R
   const get = (k: Field) => f[k]?.value ?? null;
   const hashes = (await q('select sha256 from documents where id = $1', [intake.document_id], db)).map((r) => r.sha256);
   // Tenders are compared even after a person has chosen, so that the other opportunities in a digest still find their own tender.
-  const found = await findMatch(db, { reference: get('reference'), title: get('title'), client: get('client'), hashes });
+  const change = a.category === 'addendum' || a.category === 'deadline_extension';
+  const message = ['correspondence', 'go_no_go', 'outcome'].includes(a.category);
+  const text = docs.map((d) => d.parsed.text).join('\n');
+  const found = await findMatch(db, { reference: get('reference'), title: get('title'), client: get('client'), hashes, text: change || message ? text : undefined });
   const match = intake.target_tender_id && !(a.opportunities.length > 1 && found?.certain)
     ? { tender: (await one('select * from tenders where id = $1', [intake.target_tender_id], db))!, certain: true, why: 'Chosen by a person.' }
     : intake.force_new && !found?.certain ? null : found;
-
-  const change = a.category === 'addendum' || a.category === 'deadline_extension';
-  const message = ['correspondence', 'go_no_go', 'outcome'].includes(a.category);
 
   if (match && intake.target_tender_id === match.tender.id && !intake.confirmed_target) {
     const says = { title: get('title'), reference: get('reference'), client: get('client') }, other = found?.certain && found.tender.id !== match.tender.id ? found.tender.id : null;
@@ -151,8 +170,8 @@ async function route(db: Db, a: Analysis, o: Opportunity, docs: Doc[], intake: R
     const { ids, added } = await attach(db, t.id, docs, change ? 'addendum' : message ? 'correspondence' : 'original', intake.created_by);
     if (!added) return { tenderId: t.id, code: t.code, outcome: 'duplicate', note: `Already registered as ${t.code}. ${match.why} Nothing was changed.` };
     if (message) { await enqueue(db, 'sync', t.id); return { tenderId: t.id, code: t.code, outcome: 'linked', note: a.category === 'outcome' ? 'Filed with the tender. Open it to record the result.' : 'Filed with the tender.' }; }
-    const note = await applyFacts(db, t, facts, ids, change, s, provider, false);
-    if (change) await noteAddendum(db, t, intake.filename);
+    const note = await applyFacts(db, t, facts, ids, change, s, provider, false, change && (await newerAddendum(db, t.id, addendumNo(text, intake.filename), [...ids.values()])));
+    if (change) await noteAddendum(db, t, intake.filename, facts.amendments);
     await audit(db, null, change ? 'Addendum applied' : 'Document information added', { tenderId: t.id, detail: { changes: note, reason: match.why } });
     await enqueue(db, 'assess', t.id); await enqueue(db, 'sync', t.id);
     return { tenderId: t.id, code: t.code, outcome: change ? 'updated' : 'duplicate', note: `${change ? 'Updated' : 'Already registered as'} ${t.code}. ${note.length ? `Changes: ${note.join(', ')}.` : 'No details changed.'}` };
