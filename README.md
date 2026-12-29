@@ -12,7 +12,7 @@ All companies, people and tenders in this repository are invented.
 
 [![Watch the overview video](https://img.youtube.com/vi/cI_p2uqNo64/hqdefault.jpg)](https://youtu.be/cI_p2uqNo64)
 
-[Watch the overview on YouTube](https://youtu.be/cI_p2uqNo64). It shows the current design.
+[Watch the overview on YouTube](https://youtu.be/cI_p2uqNo64). It was recorded before the grouped menu, approvals, calendar and administration pages were added, so some screens look different.
 
 | Time | Part |
 |---|---|
@@ -116,6 +116,18 @@ These rules apply along the way:
 
 The names in the table are the default roles. An administrator can change who may do what in **Settings**.
 
+## Menu
+
+| Group | Pages | Who sees it |
+|---|---|---|
+| | Home, Inbox, Tenders, Assistant | Everybody. Inbox: people who may add tenders |
+| **Decide** | Approvals, Overview | Everybody |
+| **Plan** | Calendar, Reminders | Everybody |
+| **AI** | Agents, Evals and prompts | Evals and prompts: administrator only |
+| **Admin** | Users, Audit log, System health, Settings | Administrator only |
+
+A confidential tender appears only to the people who may see it, on every page.
+
 ## Features
 
 - **Intake:** PDF, Word, Excel, email (`.eml`) and ZIP files, or manual entry before the documents arrive. An email with five opportunities creates five records.
@@ -127,7 +139,6 @@ The names in the table are the default roles. An administrator can change who ma
 - **Addendum summary:** shows the old and new values, the new requirements and which older ones to check again. The tender cannot go to review, Go or submission until a person has read it.
 - **Reminders:** decisions that wait too long and closing dates, sent to Microsoft Teams or to a simulated channel. See [docs/REMINDERS.md](docs/REMINDERS.md).
 - **Cover:** a stand-in decides while a person is away, only on the chosen days. The record shows both names.
-- **Calendar:** opens the closing date in Outlook, or downloads all dates as an `.ics` file.
 - **Cost to bid:** estimated hours, cost and share of the contract value beside the decision. People enter the hours; AI does not guess them.
 - **Assessment:** 11 weighted criteria with reasons. A failed mandatory requirement always gives No-Go, whatever the score.
 - **Approvals:** six roles, configurable permissions, decision comments and an append-only audit log. The server checks every request.
@@ -141,7 +152,7 @@ The names in the table are the default roles. An administrator can change who ma
 - **Today:** a line of coming closing dates, and the path of each tender through the seven stages.
 - **Assistant:** answers questions about one tender or the whole register, shows its sources and respects permissions. Ask by typing or by voice, on Home too: the app writes down the question, then answers it in text. Voice needs AI and a microphone. A person can also ask the Watcher or the Analyst directly.
 - **Approvals:** every tender that waits for a decision, who decides, and the decision brief.
-- **Calendar:** closing dates and internal deadlines of a month, with a warning when dates of one person clash.
+- **Calendar:** closing dates and internal deadlines of a month, with a warning when dates of one person clash. A closing date opens in Outlook, and all dates download as an `.ics` file.
 - **Administration:** users, audit log with Excel export, system health with failed work, and a monthly AI budget that stops the agents before the cost runs away.
 - **Path to Go:** shows which changes would turn Hold or No-Go into Go, with the new score. It uses the scoring rules, not AI, and changes nothing.
 - **Decision brief:** one page for the person who decides, to print or save as PDF.
@@ -194,7 +205,7 @@ Git ignores `.env.local`. Never commit a key.
 | `executive@example.test` | Executive | Formal Go, No-Go or Hold |
 | `pm@example.test` | Project Manager | Compliance work |
 | `reviewer@example.test` | Reviewer | Compliance work |
-| `admin@example.test` | Administrator | Settings. No approvals by default |
+| `admin@example.test` | Administrator | Users, audit log, system health, evals and settings. No approvals by default |
 
 The password for all of them is `DEMO_PASSWORD` in `.env.local`.
 
@@ -229,7 +240,7 @@ npm test
 npm run typecheck
 ```
 
-There are 72 automated tests. 16 run the demonstration scenarios through the real API routes. The others cover damaged files, conflicts, rate limits, concurrent changes and access rules. They use fixed rules or a local stand-in for Gemini, so they need no key.
+There are 104 automated tests. 16 run the demonstration scenarios through the real API routes. The others cover damaged files, conflicts, rate limits, concurrent changes, access rules, wrong tenders, the Improvement Agent, users and the AI budget. They use fixed rules or a local stand-in for Gemini, so they need no key.
 
 The tests erase and rebuild `tender_desk_test`. They refuse any database whose name does not end in `_test`.
 
@@ -246,14 +257,17 @@ The tests erase and rebuild `tender_desk_test`. They refuse any database whose n
 | `lib/workflow.ts` | Stages, permissions and human decisions |
 | `lib/mail/` | Microsoft Graph mailbox, simulated mailbox and the tender watcher |
 | `lib/sharepoint/`, `lib/sync.ts` | Document library and folder sync |
-| `lib/overview.ts` | Numbers for the overview page |
+| `lib/improve/` | Lessons from corrections, tests and prompt versions |
+| `lib/path.ts`, `lib/brief.ts` | Path to Go and the decision brief |
+| `lib/plan.ts`, `lib/overview.ts` | Approvals, calendar and the numbers for the overview |
+| `lib/users.ts`, `lib/auditlog.ts`, `lib/system.ts`, `lib/budget.ts` | Users, audit log, system health and AI budget |
 | `lib/jobs.ts` | Background work and retries |
 | `migrations/` | Database schema |
 | `tests/`, `samples/` | Automated tests and invented tender files |
 
 ## What is simulated
 
-SharePoint, WorkflowMax and the proposal application are **simulated**, and the app says so on screen. Each one has a defined interface, so a real connection can replace it. Sign-in uses email and password; Microsoft Entra ID is not connected yet. [All known limitations](docs/STATUS.md#known-limitations)
+SharePoint, WorkflowMax and the proposal application are **simulated**, and the app says so on screen. Each one has a defined interface, so a real connection can replace it. Sign-in uses email and password; Microsoft Entra ID is not connected yet. Backup and data retention are not part of the app. [All known limitations](docs/STATUS.md#known-limitations)
 
 ## Documentation
 
