@@ -5,11 +5,12 @@ import { PagedList } from '@/components/pager';
 import { AskBar, Hello } from '@/components/home';
 import { Ribbon } from '@/components/ribbon';
 import { Refresh, Working } from '@/components/working';
-import { isPaused } from '@/lib/agents/run';
+import { agentAi, isPaused } from '@/lib/agents/run';
 import { can, visibility } from '@/lib/auth';
 import { progress } from '@/lib/progress';
 import { q, type Row } from '@/lib/db';
 import { requireUser } from '@/lib/session';
+import { getSettings } from '@/lib/settings';
 import { fmtClosing } from '@/lib/text';
 import { todayList } from '@/lib/today';
 import { STAGES, type Stage } from '@/lib/workflow';
@@ -43,7 +44,7 @@ export default async function Page() {
   const span = Math.max(28, ...pins.map((p) => p.days)), ticks = Array.from({ length: Math.floor(span / 7) }, (_, i) => (i + 1) * 7).filter((d) => d < span);
   return <>
     <Hello name={u.name.split(' ')[0]} text={count ? `${count} need${mine.length + files === 1 ? 's' : ''} you today.` : 'You are up to date.'} />
-    <AskBar />
+    <AskBar isAi={agentAi('assistant', await getSettings()).isAi} />
     <Refresh on={first} />
     <Working items={work} />
     {pins.length > 0 && <Ribbon later={[...mine, ...others].filter((t) => t.days > 60 && t.stage !== 'awaiting').length} pins={pins} ticks={ticks} span={span} />}
