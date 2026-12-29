@@ -1,5 +1,5 @@
 /**
- * The three agents. Each has one job, its own prompt (in its folder), its own model and its own switch.
+ * The four agents. Each has one job, its own prompt (in its folder), its own model and its own switch.
  * They never call each other: they work through the database and the job queue, so one can stop without the others.
  * None of them decides, moves a tender to another stage or sends anything. Safe to import in the browser.
  */
@@ -22,6 +22,15 @@ export const AGENTS = {
     never: ['Changes a tender', 'Uses a tender that the person may not see', 'Answers from general knowledge'],
     jobs: [],
   },
+  improver: {
+    name: 'Improvement Agent', short: 'Learns from corrections', starts: 'By itself, after three new corrections of the same agent and at most once a day',
+    does: ['Collects what people corrected', 'Writes short lessons for the other three agents', 'Tests the lessons on those corrections and on fixed examples'],
+    never: ['Uses a lesson before an administrator approves it', 'Changes the built-in prompts, the score or the permissions', 'Suggests a lesson that breaks something that worked'],
+    jobs: [],
+  },
 } as const;
 export type AgentId = keyof typeof AGENTS;
+/** The agents that a person can put a question to. */
+export const ASKABLE = ['assistant', 'watcher', 'analyst'] as const satisfies readonly AgentId[];
+export type Askable = (typeof ASKABLE)[number];
 export const AGENT_IDS = Object.keys(AGENTS) as AgentId[];

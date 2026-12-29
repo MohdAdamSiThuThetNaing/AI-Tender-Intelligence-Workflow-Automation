@@ -27,11 +27,14 @@ Prices were checked on 24 December 2026. The Flash-Lite price comes from Google'
 - Asking by voice, up to 60 seconds. The app does not save the recording. Tested with a stand-in AI service
 - Inbox: a tender watcher for a Microsoft 365 mailbox (Microsoft Graph) or a simulated mailbox
 - Addendum summary, reminders, stand-ins, calendar files and cost to bid
-- Three agents with their own prompt, model, switch, test and work list
-- 72 automated tests, including the 16 demonstration scenarios
+- Four agents with their own prompt, model, switch, test and work list
+- Questions to a chosen agent, answered from its own records
+- Improvement Agent: lessons from corrections, tested before and after, approved by an administrator, with versions
+- 87 automated tests, including the 16 demonstration scenarios
 
 ## Known limitations
 
+- **The Improvement Agent has been tested only with a stand-in AI service.** One check runs an agent on up to 8 corrections and 2 to 4 fixed examples, twice, so it costs more than reading one tender. With fewer than 4 mistakes, the test uses the same corrections that the lesson was written from.
 - **Gemini has been tried only with the invented sample files.** Accuracy on real tenders is not measured yet. The automated tests use a stand-in, not the real service.
 - SharePoint, WorkflowMax and the proposal application are simulated. Only the mailbox uses Microsoft Graph.
 - **The Microsoft 365 mailbox has been tested only against a local stand-in for Microsoft Graph**, not yet with a real account.

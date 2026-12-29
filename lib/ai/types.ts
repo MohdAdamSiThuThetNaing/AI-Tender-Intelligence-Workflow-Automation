@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Askable } from '../agents/registry';
 
 export const CATEGORIES = {
   new_tender: 'New tender', digest: 'Several opportunities', addendum: 'Addendum', deadline_extension: 'Deadline extension',
@@ -36,6 +37,8 @@ export const Judgement = z.object({
 });
 export type Judgement = z.infer<typeof Judgement>;
 
+export const Suggestion = z.object({ rules: z.array(z.string()), why: z.string() });
+export const Grade = z.object({ ok: z.boolean() });
 export const Answer = z.object({ answer: z.string(), sources: z.array(z.string()) });
 export type Answer = z.infer<typeof Answer>;
 export type Source = { id: string; label: string; tenderId?: string; documentId?: string; page?: number | null; text: string };
@@ -46,7 +49,11 @@ export interface AiProvider {
   isAi: boolean;
   analyse(i: { text: string; filename: string; portfolios: string[] }): Promise<Analysis>;
   judge(i: { tender: object; requirements: { id: string; text: string; mandatory: boolean }[]; profile: any }): Promise<Judgement>;
-  answer?(i: { question: string; history: { role: string; text: string }[]; sources: Source[]; today: string }): Promise<Answer>;
+  answer?(i: { agent?: Askable; question: string; history: { role: string; text: string }[]; sources: Source[]; today: string }): Promise<Answer>;
+  /** Writes the new list of lessons for an agent, from its mistakes. */
+  suggest?(i: { agent: string; does: string[]; rules: string[]; mistakes: string[]; max: number }): Promise<z.infer<typeof Suggestion>>;
+  /** Whether an answer now does what a person asked for. */
+  grade?(i: { question: string; answer: string; wish: string }): Promise<boolean>;
   ocr?(pdf: Buffer): Promise<string>;
   /** Writes down a spoken question. The names help to spell tender titles and codes. */
   transcribe?(wav: Buffer, names: string[]): Promise<string>;

@@ -13,8 +13,8 @@ Status codes: 400 invalid input, 401 not signed in, 403 role not allowed, 404 no
 | POST `/api/login`, `/api/logout` | Session | none / signed in |
 | GET `/api/health` | Is the database ready? | none |
 | POST `/api/intake` | Upload files: form field `files`, optional `tenderId`. Returns 202; reading continues in the background | `tender.create` |
-| GET `/api/agents` | State of the three agents and their latest work | Signed in |
-| POST `/api/agents/{id}` | `{"action":"switch","enabled"}`, `{"action":"model","model"}` or `{"action":"test"}`. Ids: `watcher`, `analyst`, `assistant` | `settings.manage` |
+| GET `/api/agents` | State of the four agents and their latest work | Signed in |
+| POST `/api/agents/{id}` | `{"action":"switch","enabled"}`, `{"action":"model","model"}` or `{"action":"test"}`. Ids: `watcher`, `analyst`, `assistant`, `improver` | `settings.manage` |
 | GET, POST `/api/inbox` | Emails and the state of the mailbox. POST checks the mailbox now | `tender.create` |
 | GET, POST `/api/inbox/{id}` | Text and attachments of one email. POST marks it as opened | `tender.create` |
 | GET `/api/inbox/summary` | Number of unopened emails and the newest result | Signed in |
@@ -33,8 +33,11 @@ Status codes: 400 invalid input, 401 not signed in, 403 role not allowed, 404 no
 | GET `/api/documents/{id}` | Download a document | signed in |
 | GET `/api/register/export` | Register as Excel | signed in |
 | POST `/api/register/import` | Excel file in the form field `file` | `register.sync` |
-| POST `/api/assistant` | `{"question","tenderId"?,"history"?}` returns `answer`, `sources`, `provider`, `unsupported` | signed in |
+| POST `/api/assistant` | `{"question","agent"?,"tenderId"?,"history"?}` returns `answer`, `sources`, `provider`, `unsupported` | signed in |
 | POST `/api/assistant/voice` | The body is a WAV recording (16 kHz, 16-bit, one channel, up to 60 seconds). Returns `text`. The recording is not saved | signed in |
+| POST `/api/assistant/feedback` | `{"question","answer","good","note"?,"agent"?,"tenderId"?}`. A note is needed when `good` is false | signed in |
+| GET `/api/improve` | Checks, suggestions, lessons and versions | `settings.manage` |
+| POST `/api/improve` | `{"action":"check","agent"}`, `{"action":"approve","id"}`, `{"action":"reject","id","note"}` or `{"action":"use","agent","version"}` | `settings.manage` |
 | GET, PUT `/api/settings` | PUT `{"key","value"}` | `settings.manage` |
 
 ## Actions

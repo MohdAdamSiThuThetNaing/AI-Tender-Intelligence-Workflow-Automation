@@ -1,6 +1,9 @@
-import { agentAi, isPaused, track } from './agents/run';
+import { agentsOverview } from './agents/overview';
+import { AGENTS, type Askable } from './agents/registry';
+import { isPaused, track } from './agents/run';
+import { ai } from './ai';
 import { conflict } from './errors';
-import { getSettings } from './settings';
+import { CRITERIA, getSettings, type Criterion } from './settings';
 import type { Source } from './ai/types';
 import { visibility, type User } from './auth';
 import { q, type Row } from './db';
@@ -11,7 +14,7 @@ import { daysLeft, fmtClosing } from './text';
 const line = (t: Row) => `${t.code} ${t.title}. Client: ${t.client ?? 'not stated'}. Reference: ${t.reference ?? 'not stated'}. Stage: ${STAGES[t.stage as Stage]}. Closing: ${fmtClosing(t as any)}${t.closing_at && !CLOSED.includes(t.stage) ? ` (in ${Math.floor(daysLeft(t.closing_at)!)} days)` : ''}. Responsible: ${t.responsible ?? 'nobody'}. Score: ${t.score ?? 'none'}. Recommendation: ${t.recommendation ?? 'none'}. Pursuit: ${t.pursuit_decision ?? 'not decided'}. Formal decision: ${t.formal_decision ?? 'not decided'}. Documents complete: ${t.documents_complete ? 'yes' : 'no'}.`;
 
 /** Collects facts for a question. Everything is limited to tenders this user may see, before anything reaches the AI. */
-async function gather(user: User, question: string, tenderId?: string) {
+async function gather(user: User, question: string, tenderId?: string, agent: Askable = 'assistant') {
   const all = await listTenders(user);
   const low = question.toLowerCase();
   let focus = tenderId ? all.filter((t) => t.id === tenderId) : all.filter((t) => low.includes(t.code.toLowerCase()) || (t.reference && low.includes(t.reference.toLowerCase())) || low.includes(t.title.toLowerCase()));
@@ -29,6 +32,7 @@ async function gather(user: User, question: string, tenderId?: string) {
     const docs = await q('select filename, kind, version, created_at from documents where tender_id = $1 order by created_at', [t.id]);
     src.push({ label: `${t.code} document list`, tenderId: t.id, text: docs.map((d) => `- ${d.filename} (${d.kind}, version ${d.version}, added ${d.created_at.toISOString().slice(0, 10)})`).join('\n') || 'No documents.' });
   }
+  if (agent !== 'assistant') src.push(...(await ownRecords(user, agent, all, focus)));
   if (/\b(lost|won|outcome|unsuccessful|lesson|withdrawn|why)\b/.test(low))
     for (const o of await q(`select o.*, t.code, t.title from outcomes o join tenders t on t.id = o.tender_id where ${v.sql}`, [v.param]))
       src.push({ label: `${o.code} outcome`, tenderId: o.tender_id, text: `${o.code} ${o.title}: ${o.outcome}. Reasons: ${o.reasons ?? 'not recorded'}. Feedback: ${o.feedback ?? 'none'}. Lessons: ${o.lessons ?? 'none'}.` });
@@ -41,23 +45,57 @@ async function gather(user: User, question: string, tenderId?: string) {
   return { sources: src.map((s, i) => ({ ...s, id: `S${i + 1}` })), all: tenderId ? focus : all, focus, hits: hits.length };
 }
 
-/** One run of the Tender Assistant. The question itself is not written to the run list. */
-export async function ask(user: User, question: string, history: { role: string; text: string }[], tenderId?: string) {
-  if (await isPaused('assistant')) throw conflict('The Tender Assistant is paused. An administrator can turn it on under Agents.');
-  return track('assistant', { label: tenderId ? 'A question about one tender' : 'A question about the register', userId: user.id, tenderIds: tenderId ? [tenderId] : [] }, async (note) => {
-    const { sources, all, focus } = await gather(user, question, tenderId);
-    const p = agentAi('assistant', await getSettings());
+/** What the chosen agent wrote down about its own work. Only for tenders and runs that this person may see. */
+async function ownRecords(user: User, agent: 'watcher' | 'analyst', all: Row[], focus: Row[]): Promise<Omit<Source, 'id'>[]> {
+  const out: Omit<Source, 'id'>[] = [], s = await getSettings(), when = (d: Date) => d.toISOString().slice(0, 16).replace('T', ' ');
+  const runs = (await agentsOverview(user)).runs.filter((r) => r.agent === agent && (!focus.length || r.tenders.some((t: Row) => focus.some((f) => f.id === t.id)))).slice(0, 40);
+  if (runs.length) out.push({ label: `Work of the ${AGENTS[agent].name}`, text: runs.map((r) => `- ${when(r.started_at)} UTC: ${r.label}. ${r.status === 'failed' ? `Failed: ${r.error}` : r.summary ?? r.status}`).join('\n') });
+  const about = (focus.length ? focus : all).slice(0, 25), ids = about.map((t) => t.id), code = (id: string) => about.find((t) => t.id === id)!.code;
+  if (agent === 'watcher') {
+    for (const t of await q('select id, evidence from tenders where id = any($1)', [focus.slice(0, 3).map((x) => x.id)])) {
+      const e = Object.entries(t.evidence ?? {}) as [string, any][];
+      if (e.length) out.push({ label: `${code(t.id)} where each detail was found`, tenderId: t.id, text: e.map(([f, x]) => `- ${f.replace(/_/g, ' ')}: ${x.filename}${x.page ? `, page ${x.page}` : ''}. Quote: ${String(x.quote).slice(0, 300)}`).join('\n') });
+    }
+    for (const a of await q('select tender_id, filename, changes, added, created_at, reviewed_at from addenda where tender_id = any($1) order by created_at desc limit 25', [ids]))
+      out.push({ label: `${code(a.tender_id)} addendum ${a.filename}`, tenderId: a.tender_id, text: `Added ${when(a.created_at)} UTC. Changed: ${a.changes.map((c: Row) => `${c.field.replace(/_/g, ' ')}${c.status === 'conflict' ? ' (two sources disagree, a person must choose)' : ''}`).join(', ') || 'no details'}. New requirements: ${a.added.length}. ${a.reviewed_at ? 'A person has read it.' : 'Nobody has read it yet.'}` });
+  } else {
+    out.push({ label: 'How the score works', text: `Go starts at ${s.scoring.goAt}, Hold at ${s.scoring.holdAt}. Weights: ${Object.entries(s.scoring.weights).map(([k, w]) => `${CRITERIA[k as Criterion]} ${w}`).join(', ')}. ${s.scoring.comfortableDays} days before closing is comfortable. A mandatory requirement that is not met always means No-Go.` });
+    for (const a of await q('select distinct on (tender_id) * from assessments where tender_id = any($1) order by tender_id, created_at desc', [ids]))
+      out.push({ label: `${code(a.tender_id)} how I judged it`, tenderId: a.tender_id, text: `${a.recommendation}, score ${a.score ?? 'none'}. ${a.explanation}${focus.length ? `\n${a.criteria.map((c: Row) => `- ${c.label}: ${c.score ?? 'not judged'} (weight ${c.weight}). ${c.reason}`).join('\n')}` : ''}` });
+    if (focus.length) for (const r of await q('select r.tender_id, r.text, r.status, r.rationale, u.name as by from requirements r left join users u on u.id = r.decided_by where r.tender_id = any($1) order by r.created_at limit 80', [focus.slice(0, 3).map((x) => x.id)]))
+      out.push({ label: `${code(r.tender_id)} requirement`, tenderId: r.tender_id, text: `${r.text} Status: ${r.status.replace('_', ' ')}. Reason: ${r.rationale ?? 'none'}. ${r.by ? `Decided by a person: ${r.by}.` : 'Judged by me.'}` });
+  }
+  return out;
+}
+
+/**
+ * One question to one agent. The question itself is not written to the run list.
+ * Another agent than the assistant answers from its own records, with its own model and switch. "test" is used by the Improvement Agent.
+ */
+export async function ask(user: User, question: string, history: { role: string; text: string }[], tenderId?: string, o: { agent?: Askable; rules?: string[] } = {}) {
+  const agent = o.agent ?? 'assistant', testing = !!o.rules;
+  if (!testing && (await isPaused(agent))) throw conflict(`The ${AGENTS[agent].name} is paused. An administrator can turn it on under Agents.`);
+  const s = await getSettings(), p = ai(s.agents[agent].model, o.rules ?? s.lessons.assistant.rules);
+  const work = async (note: (n: { summary: string; provider?: string }) => void) => {
+    const { sources, all, focus } = await gather(user, question, tenderId, agent);
     note({ summary: '', provider: p.name });
     let out;
     if (p.answer) {
-      const r = await p.answer({ question, history, sources, today: new Date().toISOString().slice(0, 10) });
+      const r = await p.answer({ agent, question, history, sources, today: new Date().toISOString().slice(0, 10) });
       const used = sources.filter((s) => r.sources.includes(s.id)); // ids that do not exist are dropped
       out = { answer: r.answer, sources: used, provider: p.name, unsupported: !used.length };
-    } else out = { ...lookup(question, sources, all, focus), provider: p.name };
+    } else out = { ...(agent === 'assistant' ? lookup(question, sources, all, focus) : records(agent, sources, focus)), provider: p.name };
     const n = out.sources.length;
     note({ summary: n ? `Answered with ${n} source${n === 1 ? '' : 's'}.` : 'No supporting source found.' });
-    return out;
-  });
+    return { ...out, agent };
+  };
+  if (testing) return work(() => {});
+  return track('assistant', { label: agent !== 'assistant' ? `A question to the ${AGENTS[agent].name}` : tenderId ? 'A question about one tender' : 'A question about the register', userId: user.id, tenderIds: tenderId ? [tenderId] : [] }, work);
+}
+/** Without a Gemini key, another agent can only show its records. */
+function records(agent: Askable, sources: Source[], focus: Row[]) {
+  const own = sources.filter((s) => /^Work of|where each detail|addendum |how I judged/.test(s.label)).slice(0, focus.length ? 6 : 4);
+  return { answer: own.length ? `AI is off, so I can only show my records.\n\n${own.map((s) => `${s.label}\n${s.text}`).join('\n\n').slice(0, 4000)}` : `The ${AGENTS[agent].name} has no records about this yet.`, sources: own, unsupported: !own.length };
 }
 
 /** Without a Gemini key: a few fixed kinds of question, answered straight from the database. */

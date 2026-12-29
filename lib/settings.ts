@@ -34,7 +34,7 @@ const criterionKeys = Object.keys(CRITERIA) as [Criterion, ...Criterion[]];
 
 const agent = z.object({ enabled: z.boolean(), model: z.string().trim().max(80).regex(/^([a-zA-Z0-9][a-zA-Z0-9.\-]*)?$/, 'Write only the model name.') });
 export const SCHEMAS = {
-  agents: z.object({ watcher: agent, analyst: agent, assistant: agent }),
+  agents: z.object({ watcher: agent, analyst: agent, assistant: agent, improver: agent }),
   permissions: z.object(Object.fromEntries(Object.keys(PERMISSIONS).map((k) => [k, roleList])) as Record<Permission, typeof roleList>),
   scoring: z.object({
     weights: z.object(Object.fromEntries(criterionKeys.map((k) => [k, z.number().min(0).max(100)])) as Record<Criterion, z.ZodNumber>),
@@ -57,12 +57,17 @@ export const SCHEMAS = {
   }),
 };
 export type SettingKey = keyof typeof SCHEMAS;
-export type Settings = { [K in SettingKey]: z.infer<(typeof SCHEMAS)[K]> };
+/** The agents that can learn. Their lessons are kept apart from SCHEMAS, so the Settings page cannot change them: only an approved improvement can. */
+export const LEARNERS = ['watcher', 'analyst', 'assistant'] as const;
+export type Learner = (typeof LEARNERS)[number];
+export type Settings = { [K in SettingKey]: z.infer<(typeof SCHEMAS)[K]> } & { lessons: Record<Learner, { version: number; rules: string[] }> };
+const NONE = { version: 0, rules: [] };
 
 export const DEFAULTS: Settings = {
   reminders: { enabled: true, firstHours: 24, secondHours: 48, closingDays: 3 },
   bidding: { hourlyRate: 0, currency: 'AUD' },
-  agents: { watcher: { enabled: true, model: '' }, analyst: { enabled: true, model: '' }, assistant: { enabled: true, model: '' } },
+  agents: { watcher: { enabled: true, model: '' }, analyst: { enabled: true, model: '' }, assistant: { enabled: true, model: '' }, improver: { enabled: true, model: '' } },
+  lessons: { watcher: NONE, analyst: NONE, assistant: NONE },
   permissions: {
     'tender.create': ['administrator', 'portfolio_leader', 'tender_coordinator'],
     'tender.edit': ['tender_coordinator'],
@@ -101,5 +106,6 @@ export const DEFAULTS: Settings = {
 
 export async function getSettings(db?: Db): Promise<Settings> {
   const rows = await q('select key, value from settings', [], db);
-  return { ...DEFAULTS, ...Object.fromEntries(rows.map((r) => [r.key, r.value])) } as Settings;
+  const s = { ...DEFAULTS, ...Object.fromEntries(rows.map((r) => [r.key, r.value])) } as Settings;
+  return { ...s, agents: { ...DEFAULTS.agents, ...s.agents } }; // an agent that was added later has no saved choice yet
 }

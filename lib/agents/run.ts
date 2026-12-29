@@ -5,7 +5,7 @@ import { getSettings, type Settings } from '../settings';
 import { AGENTS, AGENT_IDS, type AgentId } from './registry';
 
 /** The model of one agent. Without a Gemini key all agents use the fixed rules. */
-export const agentAi = (agent: AgentId, s: Settings) => ai(s.agents[agent].model);
+export const agentAi = (agent: AgentId, s: Settings) => ai(s.agents[agent].model, agent === 'improver' ? [] : s.lessons[agent].rules);
 export const isPaused = async (agent: AgentId, db?: Db) => !(await getSettings(db)).agents[agent].enabled;
 /** Work of a paused agent stays in the queue until the agent is turned on again. */
 export async function pausedJobs() { const s = await getSettings(); return AGENT_IDS.filter((a) => !s.agents[a].enabled).flatMap((a) => AGENTS[a].jobs as readonly string[]); }

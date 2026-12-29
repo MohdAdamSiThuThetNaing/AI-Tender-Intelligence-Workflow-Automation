@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { analystPrompt } from '../agents/analyst/prompt';
 import { assistantPrompt } from '../agents/assistant/prompt';
 import { watcherPrompt } from '../agents/watcher/prompt';
-import { Analysis, Answer, Judgement, type AiProvider } from './types';
+import { gradePrompt, lessonsPrompt, suggestPrompt } from '../agents/improver/prompt';
+import { Analysis, Answer, Grade, Judgement, Suggestion, type AiProvider } from './types';
 import { usage } from './usage';
 
 const base = () => process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com';
@@ -54,12 +55,14 @@ async function json<T>(schema: z.ZodType<T>, prompt: string, model: string): Pro
 }
 
 /** One Gemini connection for all agents. Each agent brings its own prompt and may use its own model. */
-export const gemini = (model: string): AiProvider => ({
+export const gemini = (model: string, lessons: string[] = []): AiProvider => ({
   name: `Gemini (${model})`,
   isAi: true,
-  analyse: (i) => json(Analysis, watcherPrompt(i), model),
-  judge: (i) => json(Judgement, analystPrompt(i), model),
-  answer: (i) => json(Answer, assistantPrompt(i), model),
+  analyse: (i) => json(Analysis, lessonsPrompt(lessons) + watcherPrompt(i), model),
+  judge: (i) => json(Judgement, lessonsPrompt(lessons) + analystPrompt(i), model),
+  answer: (i) => json(Answer, lessonsPrompt(lessons) + assistantPrompt(i), model),
+  suggest: (i) => json(Suggestion, suggestPrompt(i), model),
+  grade: async (i) => (await json(Grade, gradePrompt(i), model)).ok,
   ocr: (pdf) => call([
     { inlineData: { mimeType: 'application/pdf', data: pdf.toString('base64') } },
     { text: 'Transcribe all text in this scanned document exactly. Before each page write a line [[page N]]. Output only the transcription. Write [unreadable] where the text cannot be read.' },

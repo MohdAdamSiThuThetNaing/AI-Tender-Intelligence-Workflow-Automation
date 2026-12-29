@@ -48,7 +48,7 @@ export async function runJobs(max = 100) {
   return n;
 }
 
-const g = globalThis as typeof globalThis & { __worker?: NodeJS.Timeout; __busy?: boolean; __watcher?: NodeJS.Timeout; __mail?: boolean; __reminders?: NodeJS.Timeout };
+const g = globalThis as typeof globalThis & { __worker?: NodeJS.Timeout; __busy?: boolean; __watcher?: NodeJS.Timeout; __mail?: boolean; __reminders?: NodeJS.Timeout; __improver?: NodeJS.Timeout; __improving?: boolean };
 export function kick() {
   if (process.env.JOBS === 'manual' || g.__busy) return;
   g.__busy = true;
@@ -61,6 +61,13 @@ export function watchMail() {
   import('./mail/watch').then((m) => m.checkMail()).then((n) => { if (n) kick(); }).catch((e) => console.error('[mail]', e.message)).finally(() => { g.__mail = false; });
 }
 export function startWorker() { if (!g.__worker) g.__worker = setInterval(kick, 2000); if (!g.__watcher) g.__watcher = setInterval(watchMail, 3000);
-  if (!g.__reminders) g.__reminders = setInterval(remind, 60_000); }
+  if (!g.__reminders) g.__reminders = setInterval(remind, 60_000);
+  if (!g.__improver) g.__improver = setInterval(() => startImprovements(true), 5 * 60_000); }
+/** The Improvement Agent works beside the queue, so reading a tender never waits for it. */
+export function startImprovements(look = false) {
+  if (process.env.JOBS === 'manual' || g.__improving) return;
+  g.__improving = true;
+  import('./improve').then(async (m) => { if (look) await m.lookForWork(); await m.runImprovements(); }).catch((e) => console.error('[improve]', e.message)).finally(() => { g.__improving = false; });
+}
 /** Looks once a minute for decisions and dates that need a reminder. */
 function remind() { if (process.env.JOBS !== 'manual') import('./remind').then((m) => m.checkReminders()).catch((e) => console.error('[reminders]', e.message)); }

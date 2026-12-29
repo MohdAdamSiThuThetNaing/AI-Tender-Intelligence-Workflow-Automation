@@ -23,7 +23,8 @@ export async function testAgent(agent: AgentId, user: User): Promise<[string, st
       const r = score(j, { closing_at } as any, REQS.map((x) => ({ ...x, status: j.requirements.find((y) => y.id === x.id)?.status ?? 'unknown' })) as any, s);
       const word = { met: 'Met', not_met: 'Not met', unknown: 'To check' } as Record<string, string>;
       out = [['Advice', r.recommendation], ['Score', r.score === null ? 'Not enough information' : String(r.score)], ...REQS.map((x) => [x.text, word[j.requirements.find((y) => y.id === x.id)?.status ?? 'unknown']] as [string, string])];
-    } else if (!p.answer) out = [['Result', 'While AI is off, the Assistant answers only a few fixed questions, straight from the database.']];
+    } else if (agent === 'improver') out = [['Result', p.isAi ? 'This agent tests the other agents. Start a check under Evals and prompts.' : 'This agent needs AI. AI is off now.']];
+    else if (!p.answer) out = [['Result', 'While AI is off, the Assistant answers only a few fixed questions, straight from the database.']];
     else {
       const question = 'When does the Example River Flood Study close?';
       const a = await p.answer({ question, history: [], today: new Date().toISOString().slice(0, 10), sources: [{ id: 'S1', label: 'Example register entry', text: `Example River Flood Study. Client: Example Council. Closing: ${d.close} at 2:00 pm AEST.` }] });

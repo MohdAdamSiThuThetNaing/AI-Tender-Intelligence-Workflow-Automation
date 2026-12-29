@@ -30,7 +30,7 @@ describe('three agents', () => {
     expect(d.runs.map((r: any) => [r.agent, r.status])).toEqual([['assistant', 'done'], ['analyst', 'done'], ['watcher', 'done']]);
     const [ask, judge, read] = d.runs;
     expect(read.summary).toMatch(/New tender.*Registered as TND-/); expect(read.tenders[0].id).toBe(t.id); expect(judge.summary).toMatch(/Hold|Go/); expect(ask.label).not.toMatch(/waiting/);
-    expect(d.agents.map((a: any) => [a.id, a.day, a.waiting])).toEqual([['watcher', 1, 0], ['analyst', 1, 0], ['assistant', 1, 0]]);
+    expect(d.agents.map((a: any) => [a.id, a.day, a.waiting])).toEqual([['watcher', 1, 0], ['analyst', 1, 0], ['assistant', 1, 0], ['improver', 0, 0]]);
     expect(await q('select 1 from decisions')).toHaveLength(0); expect(t.stage).toBe('pursuit');
   });
   it('can be paused without losing work or stopping the others', async () => {

@@ -26,15 +26,20 @@ flowchart LR
 
 One Next.js application serves the pages, the API and the worker. PostgreSQL holds all data, including the original files and the job queue. That keeps the setup small, and a change and the work that follows from it are saved in the same transaction.
 
-## The three agents
+## The four agents
 
 | Agent | Starts | AI step | What the code checks |
 |---|---|---|---|
 | Tender Watcher | `intake` job | `lib/agents/watcher/prompt.ts` | `lib/intake.ts`: every quote, duplicates, conflicts |
 | Go / No-Go Analyst | `assess` job | `lib/agents/analyst/prompt.ts` | `lib/assess.ts`: requirements, score, advice |
+| Improvement Agent | three new corrections, or a person | `lib/agents/improver/prompt.ts` | `lib/improve`: tests before and after, and what a lesson may say |
 | Tender Assistant | a question | `lib/agents/assistant/prompt.ts` | `lib/assistant.ts`: what this person may see, sources |
 
-An agent never calls another agent. The Watcher saves a tender and queues an `assess` job, which starts the Analyst. A paused agent leaves its jobs in the queue. `track()` in `lib/agents/run.ts` records each run with its time, model, tokens and error. No agent can decide or change a stage, except that the first assessment opens the Pursuit decision.
+A person can put a question to the Watcher or the Analyst too. That agent then answers from its own records (`ownRecords()` in `lib/assistant.ts`), with its own model and switch, and only about tenders the person may see.
+
+The Improvement Agent collects corrections: changed details, wrong requirement judgements and answers marked wrong. It writes short lessons, runs the agent with and without them on those corrections and on fixed examples, and drops a lesson that breaks a case or does not help. An administrator approves it. An approved lesson is a new version, placed before the built-in prompt, and an older version can be used again. A correction can contain text from outside, so code also refuses lessons that name a tender, contain an address or fix a result. This agent works beside the job queue, so reading a tender never waits for it.
+
+An agent never calls another agent, except that the Improvement Agent runs the others as a test, without saving their results. The Watcher saves a tender and queues an `assess` job, which starts the Analyst. A paused agent leaves its jobs in the queue. `track()` in `lib/agents/run.ts` records each run with its time, model, tokens and error. No agent can decide or change a stage, except that the first assessment opens the Pursuit decision.
 
 ## Workflow
 

@@ -119,7 +119,7 @@ The names in the table are the default roles. An administrator can change who ma
 ## Features
 
 - **Intake:** PDF, Word, Excel, email (`.eml`) and ZIP files, or manual entry before the documents arrive. An email with five opportunities creates five records.
-- **Three agents:** the Tender Watcher reads, the Go / No-Go Analyst compares, and the Tender Assistant answers. Each has its own prompt, switch, test and list of work, on the **Agents** page. They work through the job queue and never call each other. People make every decision.
+- **Four agents:** the Tender Watcher reads, the Go / No-Go Analyst compares, the Tender Assistant answers, and the Improvement Agent learns from corrections. Each has its own prompt, switch, test and list of work, on the **Agents** page. They work through the job queue and never call each other. People make every decision.
 - **Inbox and tender watcher:** reads new email from a Microsoft 365 mailbox through Microsoft Graph, about every 15 seconds. A tender email is registered, matched and assessed by itself, with a Go, Hold or No-Go advice. People still make every decision. Without Azure settings, a clearly labelled simulated mailbox is used. See [Mailbox](docs/MAILBOX.md).
 - **Evidence:** every extracted value keeps its source quote. If the quote is not in the document, the value is thrown away.
 - **Email classification:** new tenders, digests, addenda, deadline extensions, correspondence, Go / No-Go messages, outcomes and general email. An addendum updates the existing tender.
@@ -139,7 +139,8 @@ The names in the table are the default roles. An administrator can change who ma
 - **Overview for the board:** closing dates ahead, open tenders by stage, AI advice, results, and the latest human decisions beside the AI advice. All numbers come from the register. **Present** opens any page in full screen with larger text, and the arrow keys show the overview one part at a time.
 - **Search or ask:** Command K (or Ctrl K) finds a tender or passes a question to the assistant, from any page.
 - **Today:** a line of coming closing dates, and the path of each tender through the seven stages.
-- **Assistant:** answers questions about one tender or the whole register, shows its sources and respects permissions. Ask by typing or by voice: the app writes down the question, then answers it in text. Voice needs AI and a microphone.
+- **Assistant:** answers questions about one tender or the whole register, shows its sources and respects permissions. Ask by typing or by voice: the app writes down the question, then answers it in text. Voice needs AI and a microphone. A person can also ask the Watcher or the Analyst directly.
+- **Evals and prompts:** the Improvement Agent learns from corrections in the background. It tests each lesson, and an administrator approves it before an agent uses it. Every version can be used again.
 
 ## Technology
 
@@ -232,7 +233,7 @@ The tests erase and rebuild `tender_desk_test`. They refuse any database whose n
 |---|---|
 | `app/` | Pages and API routes |
 | `components/` | User interface |
-| `lib/agents/` | The three agents: prompts, registry, runs and tests |
+| `lib/agents/` | The four agents: prompts, registry, runs and tests |
 | `lib/ai/` | Connection to Gemini, and the fixed rules |
 | `lib/intake.ts`, `lib/match.ts` | Reading files, checking quotes, finding duplicates |
 | `lib/assess.ts` | Scoring and advice |
