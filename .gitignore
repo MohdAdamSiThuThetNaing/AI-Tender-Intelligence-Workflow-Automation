@@ -6,3 +6,5 @@ next-env.d.ts
 *.tsbuildinfo
 rfp-pack
 accuracy-results
+
+.DS_Store
