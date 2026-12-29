@@ -8,22 +8,28 @@ All companies, people and tenders in this repository are invented.
 
 ## Demo videos
 
-### Overview (1.5 minutes)
+### Workflow journey (3.5 minutes)
 
-[![Watch the overview video](https://img.youtube.com/vi/cI_p2uqNo64/hqdefault.jpg)](https://youtu.be/cI_p2uqNo64)
+[![Watch the workflow journey](https://img.youtube.com/vi/cBquXoWvD2M/hqdefault.jpg)](https://youtu.be/cBquXoWvD2M)
 
-[Watch the overview on YouTube](https://youtu.be/cI_p2uqNo64). It was recorded before the grouped menu, approvals, calendar and administration pages were added, so some screens look different.
+[Watch the workflow journey on YouTube](https://youtu.be/cBquXoWvD2M). It follows one tender through all seven stages, then shows the pages around them. It shows the current design.
 
 | Time | Part |
 |---|---|
-| [0:00](https://youtu.be/cI_p2uqNo64?t=0) | Why closing dates matter |
-| [0:15](https://youtu.be/cI_p2uqNo64?t=15) | Reading a new tender |
-| [0:28](https://youtu.be/cI_p2uqNo64?t=28) | AI advice and people's decisions |
-| [0:48](https://youtu.be/cI_p2uqNo64?t=48) | Addenda, reminders and cover |
-| [1:07](https://youtu.be/cI_p2uqNo64?t=67) | Outlook calendar and cost to bid |
-| [1:17](https://youtu.be/cI_p2uqNo64?t=77) | Overview for the board |
+| [0:00](https://youtu.be/cBquXoWvD2M?t=0) | Introduction |
+| [0:17](https://youtu.be/cBquXoWvD2M?t=17) | Identified: an email becomes a tender |
+| [0:41](https://youtu.be/cBquXoWvD2M?t=41) | Pursuit: advice, Path to Go and approvals |
+| [1:13](https://youtu.be/cBquXoWvD2M?t=73) | Preparation: folder, cost to bid and addendum |
+| [1:41](https://youtu.be/cBquXoWvD2M?t=101) | Go / No-Go: the formal decision |
+| [1:52](https://youtu.be/cBquXoWvD2M?t=112) | Proposal: the compliance matrix |
+| [2:02](https://youtu.be/cBquXoWvD2M?t=122) | Submission and result |
+| [2:21](https://youtu.be/cBquXoWvD2M?t=141) | Calendar and reminders |
+| [2:41](https://youtu.be/cBquXoWvD2M?t=161) | Assistant and learning agents |
+| [2:58](https://youtu.be/cBquXoWvD2M?t=178) | Board overview and administration |
 
-The screens show sample data. The advice in this video comes from the fixed rules, without AI. The voice is computer-generated.
+The screens show sample data. Reading and advice in this video come from the fixed rules, without AI. The mailbox, SharePoint, WorkflowMax and Teams are simulated. The voice is computer-generated.
+
+A [shorter overview (1.5 minutes)](https://youtu.be/cI_p2uqNo64) shows an earlier version of the screens.
 
 ### All 16 scenarios (7 minutes)
 
@@ -273,6 +279,7 @@ SharePoint, WorkflowMax and the proposal application are **simulated**, and the 
 
 | Document | Contents |
 |---|---|
+| [Workflow journey video](https://youtu.be/cBquXoWvD2M) | One tender from the first email to the final result |
 | [Demo video](https://youtu.be/co7Tc-QuEWM) | The 16 scenarios on screen, with spoken explanation |
 | [Architecture](docs/ARCHITECTURE.md) | System diagram, database diagram, main decisions, failure handling, Microsoft Graph plan |
 | [API](docs/API.md) | Routes, actions, errors and handover packages |
