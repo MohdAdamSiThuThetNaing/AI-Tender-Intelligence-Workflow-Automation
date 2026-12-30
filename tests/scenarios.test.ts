@@ -30,7 +30,7 @@ describe('demonstration scenarios', () => {
     expect(water).toMatchObject({ title: 'Riverbend Water Master Plan Update', client: 'Riverbend Shire Council', portfolio: 'Water', timezone: 'Australia/Brisbane', closing_has_time: true, stage: 'pursuit' });
     expect(new Date(water.closing_at).getUTCHours()).toBe(4); // 2 pm in Brisbane
     expect(water.evidence.client).toMatchObject({ quote: 'Client: Riverbend Shire Council', page: 1 });
-    expect((await get(water.id)).requirements.filter((r: any) => r.mandatory)).toHaveLength(3);
+    expect((await get(water.id)).requirements.filter((r: any) => r.mandatory)).toHaveLength(4); // three under Mandatory requirements, and the professional indemnity under Insurance
   });
 
   it('2. registers an opportunity before its documents, then completes it when they arrive', async () => {

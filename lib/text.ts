@@ -19,6 +19,15 @@ export const figures = (s?: string | null) => ((s ?? '').replace(/(\d)[, ](?=\d{
 /** The same statement in almost the same words. Another number makes it another statement: a fee limit of 260,000 is not one of 280,000. */
 export const sameStatement = (a: string, b: string) => similar(a, b) > 0.92 && figures(a).sort().join() === figures(b).sort().join();
 
+const COVER: RegExp[] = [/indemnity/i, /public.{0,14}liability|general liability/i, /work(er|men|place).{0,4}s?.{0,3}(compensation|cover)/i, /cyber/i, /motor|vehicle/i, /contract(s)?.works/i, /product.{0,3}liability/i];
+/** "AUD 5m", "$5 million" and "5,000,000" are the same amount. */
+const amounts = (s: string) => figures(s.replace(/(\d+(?:\.\d+)?)\s*(?:m|mil|million)\b/gi, (_, n) => String(Math.round(+n * 1e6))));
+/** Whether a requirement already asks for this insurance: every kind of cover and every amount is in it. */
+export function coversInsurance(requirement: string, item: string) {
+  const kinds = COVER.filter((k) => k.test(item)), have = new Set(amounts(requirement));
+  return (kinds.length ? kinds.every((k) => k.test(requirement)) : similar(requirement, item) > 0.55) && amounts(item).filter((n) => +n >= 1e5).every((n) => have.has(n));
+}
+
 /** "2027-01-20T14:00" on a wall clock in tz -> the exact moment in UTC. */
 export function zonedToUtc(local: string, tz: string): Date {
   const m = local.match(/^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d))?/);

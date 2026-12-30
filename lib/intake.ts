@@ -8,7 +8,7 @@ import { isAiError } from './label';
 import { addendumNo, baseRef, findMatch, names, namesAnother } from './match';
 import { ext, locate, parseEmail, parseFile, unzip, type InFile, type Parsed } from './parse';
 import { getSettings, type Settings } from './settings';
-import { figures, normRef, sameStatement, similar, validTz, writtenTz, zonedToUtc } from './text';
+import { figures, normRef, coversInsurance, sameStatement, similar, validTz, writtenTz, zonedToUtc } from './text';
 
 type Doc = InFile & { parsed: Parsed; id?: string };
 type Checked = { value: string; quote: string; page: number | null; filename: string };
@@ -94,9 +94,16 @@ async function applyFacts(db: Db, t: Row, facts: Facts, ids: Map<string, string>
     lists[l] = have;
   }
   // A replaced requirement does not come back with another copy of the old document. Only a later addendum can bring its wording back.
-  const reqs = await q('select text from requirements where tender_id = $1 and (replaced_at is null or not $2)', [t.id, addendum], db);
+  const reqs = await q('select text, quote from requirements where tender_id = $1 and (replaced_at is null or not $2)', [t.id, addendum], db);
+  // The AI sometimes names an insurance or a qualification only in its list, not as a requirement. Nobody would check it then, and the advice could be a wrong Go.
+  const known: { text: string; quote?: string }[] = [...facts.requirements, ...reqs] as any[], says = known.map((k) => `${k.text} ${k.quote ?? ''}`);
+  const covered = (x: string) => says.some((k) => coversInsurance(k, x));
+  const missed = [
+    ...(facts.lists.insurance as any[]).filter((i) => !covered(i.text) && !i.text.split(/;|,(?!\d)|\band\b/i).filter((x: string) => x.trim()).every(covered)).map((i) => ({ ...i, category: 'insurance' })),
+    ...(facts.lists.qualifications as any[]).filter((i) => !known.some((k) => Math.max(similar(k.text, i.text), similar(k.quote, i.quote)) > 0.6)).map((i) => ({ ...i, category: 'experience' })),
+  ].map((i) => ({ ...i, mandatory: !/\b(desirable|preferred|optional|advantage)\b/i.test(`${i.text} ${i.quote}`) }));
   let added = 0;
-  for (const r of facts.requirements) {
+  for (const r of [...facts.requirements, ...missed]) {
     if (reqs.some((x) => sameStatement(x.text, r.text))) continue;
     await q('insert into requirements (tender_id, text, category, mandatory, document_id, quote, page) values ($1,$2,$3,$4,$5,$6,$7)', [t.id, r.text, r.category, r.mandatory, ids.get(r.filename), r.quote, r.page], db);
     reqs.push(r); added++;
