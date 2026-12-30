@@ -1,0 +1,3 @@
+import type { AgentId } from '@/lib/agents/registry';
+const ICON: Record<AgentId, string> = { watcher: 'M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM12 9.200a2.800 2.800 0 100 5.600 2.800 2.800 0 000-5.600', analyst: 'M12 4v16M7 20h10M5 7h14M5 7l-2.500 6h5zM19 7l-2.500 6h5z', assistant: 'M4 5h16v11H11l-4 4v-4H4zM8 9h8M8 12h5', improver: 'M4 17l5-5 3.500 3.500L20 8M15 8h5v5' };
+export const AgentIcon = ({ id, size = 24 }: { id: AgentId; size?: number }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d={ICON[id]} /></svg>;

@@ -84,7 +84,7 @@ function Theme() {
 /** The frame of every page: menu on the left, search and personal controls on top. */
 export function Frame({ name, role, admin, inbox, budget, children }: { name: string; role: string; admin: boolean; inbox: boolean; budget: 'near' | 'over' | null; children: React.ReactNode }) {
   const { unread, news, close } = useMail(inbox), path = usePathname(), me = useRef<HTMLDetailsElement>(null);
-  const groups: [string, [string, string][]][] = [['', [['/', 'Home'], ...(inbox ? [['/inbox', 'Inbox'] as [string, string]] : []), ['/register', 'Tenders'], ['/assistant', 'Assistant']]], ['Decide', [['/approvals', 'Approvals'], ['/overview', 'Overview']]], ['Plan', [['/calendar', 'Calendar'], ['/team', 'Reminders']]],
+  const groups: [string, [string, string][]][] = [['', [['/', 'Home'], ...(inbox ? [['/inbox', 'Inbox'] as [string, string]] : []), ['/register', 'Tenders'], ['/assistant', 'Ask AI']]], ['Decide', [['/approvals', 'Approvals'], ['/overview', 'Overview']]], ['Plan', [['/calendar', 'Calendar'], ['/team', 'Reminders']]],
     ['AI', [['/agents', 'Agents'], ...(admin ? [['/evals', 'Evals and prompts'] as [string, string]] : [])]], ...(admin ? [['Admin', [['/users', 'Users'], ['/audit', 'Audit log'], ['/system', 'System health'], ['/settings', 'Settings']]] as [string, [string, string][]]] : [])];
   useEffect(() => { const f = (e: Event) => { if (me.current?.open && !me.current.contains(e.target as globalThis.Node)) me.current.open = false; }; addEventListener('pointerdown', f); return () => removeEventListener('pointerdown', f); }, []);
   const count = unread > 0 && <b className="count" aria-label={`${unread} not opened`}>{unread > 99 ? '99+' : unread}</b>;

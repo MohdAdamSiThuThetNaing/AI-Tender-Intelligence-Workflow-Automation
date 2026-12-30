@@ -19,7 +19,7 @@ export function Quick({ pages }: { pages: [string, string][] }) {
   const found: Row[] = tenders.filter((t) => hit(t.code, t.title, t.client, t.reference)).slice(0, 6).map((t) => ({ key: t.id, title: t.title, note: fmtClosing(t), run: go(`/tenders/${t.id}`) }));
   const nav: Row[] = pages.filter(([, l]) => hit(l)).map(([h, l]) => ({ key: h, title: l, note: 'Page', run: go(h) }));
   // The question is handed over inside this browser tab, so a link from elsewhere can never ask one.
-  const ask: Row[] = text.trim().length > 2 ? [{ key: 'ask', title: `Ask: ${text.trim()}`, note: 'Assistant', run: () => { sessionStorage.setItem('ask', text.trim()); box.current?.close(); router.push('/assistant'); dispatchEvent(new Event('ask')); } }] : [];
+  const ask: Row[] = text.trim().length > 2 ? [{ key: 'ask', title: `Ask: ${text.trim()}`, note: 'Ask AI', run: () => { sessionStorage.setItem('ask', text.trim()); box.current?.close(); router.push('/assistant'); dispatchEvent(new Event('ask')); } }] : [];
   const rows = /\?\s*$/.test(text) ? [...ask, ...found, ...nav] : [...found, ...nav, ...ask], now = Math.min(at, rows.length - 1);
   return <><button className="find" onClick={open} aria-label="Search or ask"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" aria-hidden="true"><path d="M10.500 4a6.500 6.500 0 100 13 6.500 6.500 0 000-13zM15.500 15.500L20 20" /></svg><span>Search or ask</span><kbd>⌘K</kbd></button>
     <dialog ref={box} className="quick" aria-label="Search or ask" onClick={(e) => { if (e.target === box.current) box.current?.close(); }}>
