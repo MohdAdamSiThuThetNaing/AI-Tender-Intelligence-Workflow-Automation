@@ -12,7 +12,7 @@ All companies, people and tenders in this repository are invented.
 
 [![Watch the workflow journey](https://img.youtube.com/vi/cBquXoWvD2M/hqdefault.jpg)](https://youtu.be/cBquXoWvD2M)
 
-[Watch the workflow journey on YouTube](https://youtu.be/cBquXoWvD2M). It follows one tender through all seven stages, then shows the pages around them. It shows the current design.
+[Watch the workflow journey on YouTube](https://youtu.be/cBquXoWvD2M). It follows one tender through all seven stages, then shows the pages around them. It was recorded before Ask AI, row level security and the new System health page.
 
 | Time | Part |
 |---|---|
@@ -24,7 +24,7 @@ All companies, people and tenders in this repository are invented.
 | [1:52](https://youtu.be/cBquXoWvD2M?t=112) | Proposal: the compliance matrix |
 | [2:02](https://youtu.be/cBquXoWvD2M?t=122) | Submission and result |
 | [2:21](https://youtu.be/cBquXoWvD2M?t=141) | Calendar and reminders |
-| [2:41](https://youtu.be/cBquXoWvD2M?t=161) | Assistant and learning agents |
+| [2:41](https://youtu.be/cBquXoWvD2M?t=161) | Assistant (now **Ask AI**) and learning agents |
 | [2:58](https://youtu.be/cBquXoWvD2M?t=178) | Board overview and administration |
 
 The screens show sample data. Reading and advice in this video come from the fixed rules, without AI. The mailbox, SharePoint, WorkflowMax and Teams are simulated. The voice is computer-generated.
@@ -136,37 +136,56 @@ A confidential tender appears only to the people who may see it, on every page. 
 
 ## Features
 
+### Read and register
+
 - **Intake:** PDF, Word, Excel, email (`.eml`) and ZIP files, or manual entry before the documents arrive. An email with five opportunities creates five records.
-- **Four agents:** the Tender Watcher reads, the Go / No-Go Analyst compares, the Tender Assistant answers, and the Improvement Agent learns from corrections. Each has its own prompt, switch, test and list of work, on the **Agents** page. They work through the job queue and never call each other. People make every decision.
+- **Email classification:** new tenders, digests, addenda, deadline extensions, correspondence, Go / No-Go messages, outcomes and general email. An addendum updates the existing tender. If it arrives before its tender, it waits and is read again as soon as the tender is registered.
 - **Inbox and tender watcher:** reads new email from a Microsoft 365 mailbox through Microsoft Graph, about every 15 seconds. A tender email is registered, matched and assessed by itself, with a Go, Hold or No-Go advice. People still make every decision. Without Azure settings, a clearly labelled simulated mailbox is used. See [Mailbox](docs/MAILBOX.md).
 - **Evidence:** every extracted value keeps its source quote. If the quote is not in the document, the value is thrown away.
 - **Two closing dates:** when one document states two closing dates, the app uses the earlier one, shows both and asks a person to choose.
 - **No lost requirement:** an insurance or qualification that the AI puts only in its list is added to the requirements by code, with its source.
-- **Email classification:** new tenders, digests, addenda, deadline extensions, correspondence, Go / No-Go messages, outcomes and general email. An addendum updates the existing tender. If it arrives before its tender, it waits and is read again as soon as the tender is registered.
+- **Wrong tender check:** a file that names another tender is held back, and no date changes until a person confirms it.
 - **Live progress:** each new file shows its real step (received, reading, comparing, ready), the time so far and the usual time.
-- **Addendum summary:** shows the old and new values, the new requirements and which older ones to check again. One press marks an old requirement as replaced: it leaves the score, the new rule takes its place, and it can be undone. A deliverable or an evaluation weight that changed shows its new value beside the old text. The tender cannot go to review, Go or submission until a person has read it.
-- **Reminders:** decisions that wait too long and closing dates, sent to Microsoft Teams or to a simulated channel. See [docs/REMINDERS.md](docs/REMINDERS.md).
-- **Cover:** a stand-in decides while a person is away, only on the chosen days. The record shows both names.
-- **Cost to bid:** estimated hours, cost and share of the contract value beside the decision. People enter the hours; AI does not guess them.
-- **Assessment:** 11 weighted criteria with reasons. A failed mandatory requirement always gives No-Go, whatever the score.
-- **Approvals:** six roles, configurable permissions, decision comments and an append-only audit log. The server checks every request.
-- **Documents:** folders with configurable names and paths, versions, automatic retries and safe repeats, in a simulated SharePoint library. The **Folder** tab shows the real folders and files of a tender.
-- **Long lists:** each page is a bar that shows what it holds, such as its closing dates. Red marks a page with a tender that closes within 7 days.
-- **Look:** dark and light colours, a menu that can be made narrow, and a page frame that also works on a phone.
 - **Register:** search, filter, sort, Excel export, and Excel import with conflict handling.
-- **Proposal and project handover:** compliance matrix, checklist, internal deadlines and structured packages.
-- **Overview for the board:** closing dates ahead, open tenders by stage, AI advice, results, and the latest human decisions beside the AI advice. All numbers come from the register. **Present** opens any page in full screen with larger text, and the arrow keys show the overview one part at a time.
-- **Search or ask:** Command K (or Ctrl K) finds a tender or passes a question to the assistant, from any page.
-- **Today:** a line of coming closing dates, and the path of each tender through the seven stages.
-- **System health (administrator only):** the state of every part, held-up tenders with the person who can solve them, errors with their number, sign-in activity, AI quality by week, backups, and a history of problems. The menu shows the number of open problems. Real problems also go to the Microsoft Teams channel when one is connected.
-- **Ask AI:** one page for all questions. Choose the Tender Assistant, the Tender Watcher or the Go / No-Go Analyst, and one tender or all of them. The answers show their sources and respect permissions. Ask by typing or by voice, on Home too: the app writes down the question, then answers it in text. Voice needs AI and a microphone.
-- **Approvals:** every tender that waits for a decision, who decides, and the decision brief.
-- **Calendar:** closing dates and internal deadlines of a month, with a warning when dates of one person clash. A closing date opens in Outlook, and all dates download as an `.ics` file.
-- **Administration:** users, audit log with Excel export, system health with failed work, and a monthly AI budget that stops the agents before the cost runs away.
+
+### Decide
+
+- **Assessment:** 11 weighted criteria with reasons. A failed mandatory requirement always gives No-Go, whatever the score.
 - **Path to Go:** shows which changes would turn Hold or No-Go into Go, with the new score. It uses the scoring rules, not AI, and changes nothing.
 - **Decision brief:** one page for the person who decides, to print or save as PDF.
-- **Wrong tender check:** a file that names another tender is held back, and no date changes until a person confirms it.
+- **Cost to bid:** estimated hours, cost and share of the contract value beside the decision. People enter the hours; AI does not guess them.
+- **Approvals:** six roles with configurable permissions, and one page with every tender that waits for a decision, who decides, and the decision brief. The server checks every request.
+- **Overview for the board:** closing dates ahead, open tenders by stage, AI advice, results, and the latest human decisions beside the AI advice. All numbers come from the register. **Present** opens any page in full screen with larger text, and the arrow keys show the overview one part at a time.
+
+### Keep the work moving
+
+- **Today:** a line of coming closing dates, and the path of each tender through the seven stages.
+- **Addendum summary:** shows the old and new values, the new requirements and which older ones to check again. One press marks an old requirement as replaced: it leaves the score, the new rule takes its place, and it can be undone. A deliverable or an evaluation weight that changed shows its new value beside the old text. The tender cannot go to review, Go or submission until a person has read it.
+- **Calendar:** closing dates and internal deadlines of a month, with a warning when dates of one person clash. A closing date opens in Outlook, and all dates download as an `.ics` file.
+- **Reminders:** decisions that wait too long and closing dates, sent to Microsoft Teams or to a simulated channel. See [docs/REMINDERS.md](docs/REMINDERS.md).
+- **Cover:** a stand-in decides while a person is away, only on the chosen days. The record shows both names.
+- **Documents:** folders with configurable names and paths, versions, automatic retries and safe repeats, in a simulated SharePoint library. The **Folder** tab shows the real folders and files of a tender.
+- **Proposal and project handover:** compliance matrix, checklist, internal deadlines and structured packages.
+
+### AI agents
+
+- **Four agents:** the Tender Watcher reads, the Go / No-Go Analyst compares, the Tender Assistant answers, and the Improvement Agent learns from corrections. Each has its own prompt, switch, test and list of work, on the **Agents** page. They work through the job queue and never call each other. People make every decision.
+- **Ask AI:** one page for all questions. Choose the Tender Assistant, the Tender Watcher or the Go / No-Go Analyst, and one tender or all of them. The answers show their sources and respect permissions. Ask by typing or by voice, on Home too: the app writes down the question, then answers it in text. Voice needs AI and a microphone.
 - **Evals and prompts:** the Improvement Agent learns from corrections in the background. It tests each lesson, and an administrator approves it before an agent uses it. Every version can be used again.
+
+### Security and administration
+
+- **Two locks on confidential tenders:** the application checks who may see a tender, and row level security in PostgreSQL checks it again. It covers the documents, emails, AI records and audit entries of the tender too.
+- **System health (administrator only):** the state of every part, held-up tenders with the person who can solve them, errors with their number, sign-in activity, AI quality by week, backups, and a history of problems. The menu shows the number of open problems. Real problems also go to the Microsoft Teams channel when one is connected.
+- **Backups:** one press, or every day while the app runs. Each backup is read back to check it, and the newest 14 are kept.
+- **Audit log:** append-only, with filters and Excel export.
+- **Users and AI budget:** accounts with a first password that must be changed, and a monthly limit that stops the agents before the cost runs away.
+
+### On every page
+
+- **Search or ask:** Command K (or Ctrl K) finds a tender or passes a question to the assistant, from any page.
+- **Long lists:** each page is a bar that shows what it holds, such as its closing dates. Red marks a page with a tender that closes within 7 days.
+- **Look:** dark and light colours, a menu that can be made narrow, and a page frame that also works on a phone.
 
 ## Technology
 
@@ -174,7 +193,7 @@ Next.js 16, React 19, TypeScript, PostgreSQL, Google Gemini, Zod and Vitest.
 
 ## Quick start
 
-You need Node.js 20.9 or newer and PostgreSQL 14 or newer.
+You need Node.js 20.9 or newer and PostgreSQL 14 or newer. The database user must be allowed to create a role, because row level security uses its own role, `tender_app`.
 
 ```bash
 npm install
@@ -190,6 +209,16 @@ npm run dev            # http://localhost:3100
 
 To use AI, add your key to `GEMINI_API_KEY` in `.env.local` and restart. Without a key, the app reads clearly labelled documents with fixed rules, and every such result says **"Rules, no AI"**.
 
+### Commands
+
+| Command | What it does |
+|---|---|
+| `npm run build`, then `npm start` | Runs the finished app on port 3100. Repeat both after every change of the code |
+| `npm run db:migrate` | Brings the database up to date. Run it after every update. It keeps the data |
+| `npm run backup` | Writes one backup and checks it |
+| `npm run rls:check` | Shows how many tenders the database gives to each person |
+| `npm test` | Runs the automated tests in their own database |
+
 ### Settings
 
 | Variable | Purpose |
@@ -200,8 +229,10 @@ To use AI, add your key to `GEMINI_API_KEY` in `.env.local` and restart. Without
 | `GEMINI_MODEL` | Model name. Default: `gemini-3.5-flash` |
 | `SHAREPOINT_SIM_DIR` | Folder for the simulated SharePoint library |
 | `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `MAIL_ADDRESS` | Microsoft 365 mailbox. Set all four, or none for the simulated mailbox |
-| `TEAMS_WEBHOOK_URL`, `APP_URL` | Reminders in Microsoft Teams. Empty means the simulated channel |
+| `TEAMS_WEBHOOK_URL`, `APP_URL` | Reminders and problem messages in Microsoft Teams. Empty means the simulated channel |
 | `MAIL_CHECK_SECONDS` | Time between two checks. Default: 15 |
+| `BACKUP_DIR` | Folder for backups. Default: `tender-buddy-backups` in your home folder |
+| `PG_BIN` | Folder with `pg_dump`, only when the app does not find a version that fits the database |
 
 Git ignores `.env.local`. Never commit a key.
 
@@ -250,7 +281,7 @@ npm test
 npm run typecheck
 ```
 
-There are 141 automated tests. 16 run the demonstration scenarios through the real API routes. The others cover damaged files, conflicts, rate limits, concurrent changes, access rules, row level security, wrong tenders, the Improvement Agent, users and the AI budget. They use fixed rules or a local stand-in for Gemini, so they need no key.
+There are 141 automated tests. 16 run the demonstration scenarios through the real API routes. The others cover damaged files, conflicts, rate limits, concurrent changes, access rules, row level security, wrong tenders, the Improvement Agent, users, the AI budget, error logging, problem messages and backups. They use fixed rules or a local stand-in for Gemini, so they need no key.
 
 `npm run accuracy` is a separate test with the real AI service. It reads the synthetic RFP pack, compares the results with the right answers in `scripts/accuracy-truth.ts`, and records the time and the cost. It needs a Gemini key and the pack in `rfp-pack/`, which is not part of this repository. One full run takes about 15 minutes and costs about US$1.80.
 
@@ -261,7 +292,7 @@ There are 141 automated tests. 16 run the demonstration scenarios through the re
 | The two misses | One Hold instead of Go, and one empty project type |
 | Reading and assessing one RFP | About 41 seconds and US$0.09 |
 
-The same ten invented documents were used to find problems and to check the fixes, so real tenders may give other results. The check for two closing dates was added after the last full run.
+The same ten invented documents were used to find problems and to check the fixes, so real tenders may give other results. The check for two closing dates and row level security were added after the last full run.
 
 The tests erase and rebuild `tender_desk_test`. They refuse any database whose name does not end in `_test`.
 
@@ -282,7 +313,10 @@ The tests erase and rebuild `tender_desk_test`. They refuse any database whose n
 | `lib/improve/` | Lessons from corrections, tests and prompt versions |
 | `lib/path.ts`, `lib/brief.ts` | Path to Go and the decision brief |
 | `lib/plan.ts`, `lib/overview.ts` | Approvals, calendar and the numbers for the overview |
-| `lib/users.ts`, `lib/auditlog.ts`, `lib/system.ts`, `lib/budget.ts` | Users, audit log, system health and AI budget |
+| `lib/db.ts`, `lib/auth.ts` | Database access with row level security, sign-in and permissions |
+| `lib/users.ts`, `lib/auditlog.ts`, `lib/budget.ts` | Users, audit log and AI budget |
+| `lib/system.ts`, `lib/monitor.ts`, `lib/insight.ts` | System health, the check every minute, and held-up tenders |
+| `lib/errorlog.ts`, `lib/backup.ts` | Error log and backups |
 | `lib/jobs.ts` | Background work and retries |
 | `migrations/` | Database schema |
 | `tests/`, `samples/` | Automated tests and invented tender files |
@@ -292,7 +326,7 @@ The tests erase and rebuild `tender_desk_test`. They refuse any database whose n
 
 ## What is simulated
 
-SharePoint, WorkflowMax and the proposal application are **simulated**, and the app says so on screen. Each one has a defined interface, so a real connection can replace it. Sign-in uses email and password; Microsoft Entra ID is not connected yet. Backup and data retention are not part of the app. [All known limitations](docs/STATUS.md#known-limitations)
+SharePoint, WorkflowMax and the proposal application are **simulated**, and the app says so on screen. Each one has a defined interface, so a real connection can replace it. Sign-in uses email and password; Microsoft Entra ID is not connected yet. The app makes backups on its own computer. A second copy in another place, a data retention rule and outside monitoring are not part of it. [All known limitations](docs/STATUS.md#known-limitations)
 
 ## Documentation
 
@@ -308,3 +342,7 @@ SharePoint, WorkflowMax and the proposal application are **simulated**, and the 
 ## Deployment
 
 Run `npm run build` and `npm start` on a server with a persistent disk, behind HTTPS. The simulated library uses the local disk and the background worker runs inside the server process, so serverless hosting such as Vercel does not suit this version.
+
+- **Update:** make a backup, then run `npm install`, `npm run db:migrate`, `npm run build` and `npm start`.
+- **Monitoring:** let a service ask `/api/health`. It answers 200 when the app and the database work, and 503 when the database does not. The app cannot report its own complete stop.
+- **Backups:** a backup file holds every document and account. Copy it to a second, protected place. [How to restore a backup](docs/ARCHITECTURE.md#watching-the-app)
