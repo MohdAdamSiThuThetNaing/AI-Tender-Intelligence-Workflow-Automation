@@ -1,6 +1,7 @@
 import { agentAi, track } from './agents/run';
 import { CATEGORIES, FIELDS, LISTS, type AiProvider, type Analysis, type Field, type Opportunity } from './ai/types';
 import { audit } from './audit';
+import { otherClosing } from './closing';
 import { one, q, tx, type Db, type Row } from './db';
 import { saveDocument } from './documents';
 import { enqueue } from './jobs';
@@ -76,6 +77,8 @@ async function applyFacts(db: Db, t: Row, facts: Facts, ids: Map<string, string>
     else if (!old || (addendum && +old !== +at)) {
       Object.assign(set, { closing_at: at, closing_has_time: hasTime, timezone: tz, timezone_assumed: !written && !f.timezone && (!t.timezone || t.timezone_assumed) });
       evidence.closing = proof(f.closing);
+      // A new date from the client also settles an older question about which date is right.
+      if (addendum) await q(`update changes set status = 'rejected' where tender_id = $1 and field = 'closing' and status = 'conflict' and origin = 'document'`, [t.id], db);
       if (!fresh) { await change('closing', old?.toISOString(), at.toISOString(), f.closing); note.push('closing date updated'); }
     } else if (old && +old !== +at) { await change('closing', old.toISOString(), at.toISOString(), f.closing, 'conflict'); note.push('closing date conflicts'); }
   }
@@ -189,10 +192,20 @@ async function route(db: Db, a: Analysis, o: Opportunity, docs: Doc[], intake: R
   if (!title) return { outcome: 'needs_review', note: 'No tender title was found in this document.' };
   const t = (await one('insert into tenders (title, source, created_by, confidential) values ($1,$2,$3,false) returning *', [title.slice(0, 300), intake.filename, intake.created_by], db))!;
   const { ids } = await attach(db, t.id, docs, 'original', intake.created_by);
+  // A document can state two closing dates. The earlier one is used, because it is the safe one, and a person decides.
+  const c = f.closing, src = c && docs.find((d) => d.filename === c.filename), two = c && src && a.opportunities.length === 1 ? otherClosing(c.value, [src.parsed.text]) : null;
+  const second = two && { value: two.value, quote: two.quote, page: locate(two.quote, src!.parsed.text)?.page ?? null, filename: src!.filename };
+  const swap = !!second && second.value < c!.value;
+  if (swap) facts.fields.closing = second;
   await applyFacts(db, t, facts, ids, false, s, provider, true);
+  if (second) {
+    const later = swap ? c! : second, now = (await one('select closing_at, timezone from tenders where id = $1', [t.id], db))!;
+    await q(`insert into changes (tender_id, field, old_value, new_value, document_id, quote, origin, status) values ($1,'closing',$2,$3,$4,$5,'document','conflict')`,
+      [t.id, now.closing_at.toISOString(), zonedToUtc(later.value, writtenTz(later.quote) ?? now.timezone).toISOString(), ids.get(later.filename), later.quote], db);
+  }
   await audit(db, null, 'Tender registered', { tenderId: t.id, detail: { from: intake.filename, provider, ...(facts.rejected.length ? { discarded: facts.rejected, why: 'The quoted source text was not found in the document.' } : {}) } });
   await enqueue(db, 'assess', t.id);
-  return { tenderId: t.id, code: t.code, outcome: 'created', note: `Registered as ${t.code}.` };
+  return { tenderId: t.id, code: t.code, outcome: 'created', note: `Registered as ${t.code}.${second ? ' The document states two closing dates. Open it and choose the right one.' : ''}` };
 }
 
 /** One run of the Tender Watcher: read a file or email, check every quote, and register or update tenders. */

@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { act, get, reset, tenderBy, upload } from './helpers';
 import { pool, q } from '@/lib/db';
 import { outdated, withChanges } from '@/lib/changed';
+import { closingDates, otherClosing } from '@/lib/closing';
 import { coversInsurance, sameStatement } from '@/lib/text';
 import { addendumNo, baseRef, findMatch, names } from '@/lib/match';
 
@@ -59,6 +60,7 @@ describe('what an addendum changes', () => {
   const lists = (evaluation: string[], deliverables: string[]) => { const l = (x: string[]) => x.map((text) => ({ text, quote: text })); return { evaluation: l(evaluation), deliverables: l(deliverables), qualifications: [], insurance: [], risks: [] }; };
   const need = (text: string) => ({ text, quote: text, category: 'other', mandatory: true });
   const reply = (p: string) => p.startsWith('Compare') ? { criteria: [], requirements: [], risks: [], gaps: [], actions: [], summary: '' }
+    : p.includes('SV-2027-05') ? { category: 'new_tender', confidence: 1, reason: 'r', opportunities: [{ fields: fields({ title: f('Inlet health plan'), reference: f('SV-2027-05'), client: f(), closing: f('2027-02-26T15:00', 'no later than 26 February 2027, 3:00 pm AEDT') }), lists: lists([], []), requirements: [], amendments: [] }] }
     : p.includes('SV-2027-04') ? { category: 'new_tender', confidence: 1, reason: 'r', opportunities: [{ fields: fields({ title: f('Street market study'), reference: f('SV-2027-04'), client: f() }), lists: { ...lists([], []), insurance: [need('Professional indemnity AUD 5m and public liability AUD 10m')], qualifications: [need('Hold ISO 9001'), need('Two market studies within five years'), need('A local office is desirable')] }, requirements: [need('Hold ISO 9001')], amendments: [] }] }
     : p.includes('ADD-01') ? { category: 'addendum', confidence: 1, reason: 'r', opportunities: [{ fields: fields({ reference: f('SV-2027-06 / ADD-01'), publication_date: f('2027-01-26', '26 January 2027') }), lists: lists(['Methodology 30%'], ['Four workshops']), requirements: [need('Total fee not exceeding AUD 280,000 excluding GST')],
       amendments: [{ what: 'M05 collection window', before: '12 April-23 May 2027 inclusive', after: '12 April-30 May 2027 inclusive', quote: '12 April-30 May 2027 inclusive' }, { what: 'Invented', before: null, after: 'Free lunch', quote: 'Lunch is free' }] }] }
@@ -104,6 +106,19 @@ describe('what an addendum changes', () => {
     expect((await get(t.id)).replaced).toEqual([]);
   });
   it('tells the Analyst what was replaced', () => { const p = prompts.filter((x) => x.startsWith('Compare')).at(-1)!; expect(p).toContain('"before":"12 April-23 May 2027 inclusive","now":"12 April-30 May 2027 inclusive"'); });
+  it('warns when one document states two closing dates, and uses the earlier one until a person decides', async () => {
+    const text = 'Inlet health plan\nSV-2027-05\nTenders close: 24 February 2027, 3:00 pm AEDT\nQuestions close 10 February 2027\nResponses must be received no later\nthan 26 February 2027, 3:00 pm AEDT.\nDraft plan, 30 July 2027';
+    expect(closingDates(text).map((x) => x.value)).toEqual(['2027-02-24T15:00', '2027-02-26T15:00']);
+    expect(closingDates('The earlier closing date of 12 February 2027 no longer applies. Practical completion is due on 29 October 2027.')).toEqual([]);
+    expect(otherClosing('2027-02-24T15:00', ['Closing date: 24 February 2027'])).toBeNull();
+    await upload({ 'inlet.txt': Buffer.from(text) });
+    const t = await tenderBy('SV-2027-05'), two = (await get(t.id)).changes.filter((c: any) => c.status === 'conflict');
+    expect(t.closing_at.toISOString()).toBe('2027-02-24T04:00:00.000Z');
+    expect(two).toMatchObject([{ field: 'closing', filename: 'inlet.txt' }]);
+    expect(new Date(two[0].new_value).toISOString()).toBe('2027-02-26T04:00:00.000Z');
+    expect((await act('coordinator', t.id, { action: 'resolve_change', changeId: two[0].id, accept: true })).status).toBe(200);
+    expect((await tenderBy('SV-2027-05')).closing_at.toISOString()).toBe('2027-02-26T04:00:00.000Z');
+  });
   it('shows the new date beside a list entry that an addendum changed', () => {
     const d3 = 'D3 Completed collection and raw dataset (Due 4 Jun 2027, 25% fee)', by = (what: string, before: string, after: string) => ({ list: 'amendment', what, before, after });
     expect(outdated(d3, by('Part D - D3 milestone date', '4 Jun 2027', ''))).toBe(true);
