@@ -1,6 +1,6 @@
 import { can, visibility, type User } from '../auth';
 import { defaultModel } from '../ai';
-import { q } from '../db';
+import { asSystem, q } from '../db';
 import { getSettings } from '../settings';
 import { AGENTS, AGENT_IDS } from './registry';
 import { agentAi } from './run';
@@ -9,11 +9,11 @@ import { agentAi } from './run';
 export async function agentsOverview(user: User) {
   const s = await getSettings(), v = await visibility(user);
   const [files, manage, edit] = [await can(user, 'tender.create'), await can(user, 'settings.manage'), await can(user, 'tender.edit')];
-  const counts = await q(`select agent, count(*) filter (where started_at > now() - interval '24 hours')::int as day, count(*) filter (where status = 'failed' and started_at > now() - interval '24 hours')::int as failed,
+  const counts = await asSystem(() => q(`select agent, count(*) filter (where started_at > now() - interval '24 hours')::int as day, count(*) filter (where status = 'failed' and started_at > now() - interval '24 hours')::int as failed,
       count(*) filter (where status = 'running' and started_at > now() - interval '10 minutes')::int as running,
       (avg(extract(epoch from finished_at - started_at)) filter (where status = 'done' and started_at > now() - interval '7 days'))::float as seconds, max(started_at) as last,
       (array_agg(status order by started_at desc))[1] as last_status, coalesce(sum(tokens_in + tokens_out) filter (where started_at > now() - interval '24 hours'), 0)::int as tokens
-    from agent_runs where not test group by agent`);
+    from agent_runs where not test group by agent`));
   const waiting = await q(`select type, count(*)::int as n from jobs where status = 'queued' group by type`);
   // Runs about a hidden tender are left out. File names belong to people who may add files, and questions to the person who asked.
   const runs = await q(`select r.id, r.agent, r.label, r.summary, r.error, r.provider, r.test, r.started_at, r.finished_at, r.tokens_in, r.tokens_out, u.name as person,

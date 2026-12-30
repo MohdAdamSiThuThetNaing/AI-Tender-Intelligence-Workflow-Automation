@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { audit } from './audit';
 import { visibility, type User } from './auth';
 import { spending } from './budget';
-import { one, q, type Row } from './db';
+import { asSystem, one, q, type Row } from './db';
 import { conflict } from './errors';
 import { beat, enqueue, type JobType } from './jobs';
 import { plain } from './label';
@@ -13,15 +13,22 @@ import { teams } from './teams';
 
 export type Check = { name: string; state: 'ok' | 'warn' | 'bad' | 'off'; text: string };
 const WORK: Record<string, string> = { intake: 'Reading a file', assess: 'Assessment', sync: 'Folder', handover: 'Handover' };
+/** Tables with tender data. The database hides rows of a tender that a person may not see. */
+export const PROTECTED = ['tenders', 'requirements', 'assessments', 'decisions', 'changes', 'packages', 'submissions', 'outcomes', 'reminders', 'addenda', 'answer_feedback', 'documents', 'chunks', 'intakes', 'mails', 'agent_runs', 'audit_log'];
+export const unprotected = async () => (await q(`select x from unnest($1::text[]) x where not exists (select 1 from pg_class c join pg_policy p on p.polrelid = c.oid where c.oid = to_regclass(x) and c.relrowsecurity)`, [PROTECTED])).map((r) => r.x as string);
 /** A failed job counts only while no later job has done the same work. */
 const FAILED = `j.status = 'failed' and not exists (select 1 from jobs k where k.dedupe_key = j.dedupe_key and k.id > j.id)`;
 
-export async function systemPage(user: User) {
+/** System health counts all work. Titles of tenders that this person may not see are replaced below. */
+export const systemPage = (user: User) => asSystem(() => health(user));
+async function health(user: User) {
   const s = await getSettings(), start = Date.now(), v = await visibility(user), checks: Check[] = [];
   const db = (await one('select pg_database_size(current_database())::float as size'))!, ms = Date.now() - start;
   checks.push({ name: 'Database', state: ms > 1000 ? 'warn' : 'ok', text: `Answers in ${ms} ms. ${Math.max(1, Math.round(db.size / 1_048_576))} MB in use.` });
   const have = new Set((await q('select name from schema_migrations')).map((r) => r.name)), files = (await readdir(join(process.cwd(), 'migrations')).catch(() => [])).filter((f) => f.endsWith('.sql') && !have.has(f));
   checks.push({ name: 'Database version', state: files.length ? 'bad' : 'ok', text: files.length ? `Not applied yet: ${files.join(', ')}. Run npm run db:migrate.` : 'Up to date.' });
+  const open = await unprotected();
+  checks.push({ name: 'Row level security', state: open.length ? 'bad' : 'ok', text: open.length ? `Not active for: ${open.join(', ')}.` : 'The database checks who may see each tender.' });
   const late = beat() === null ? null : Math.round((Date.now() - beat()!) / 1000);
   checks.push({ name: 'Background work', state: late === null || late > 30 ? 'bad' : 'ok', text: late === null ? 'The worker has not started. Restart the app.' : late > 30 ? `The last sign of life was ${late} seconds ago.` : 'Running.' });
   const w = (await one(`select count(*) filter (where status = 'queued')::int as waiting, count(*) filter (where status = 'running')::int as running, extract(epoch from now() - min(run_at) filter (where status = 'queued' and run_at <= now()))::int as oldest from jobs`))!;
@@ -42,7 +49,8 @@ export async function systemPage(user: User) {
     failed: failed.map((r: Row) => ({ id: String(r.id), work: WORK[r.type] ?? r.type, about: r.hidden ? 'A confidential tender' : r.code ? `${r.code} ${r.title}` : r.filename ?? 'Unknown', tenderId: r.hidden ? null : r.tender_id, error: plain(r.last_error), at: r.created_at })) };
 }
 /** Starts failed work again. Without an id, all of it. */
-export async function retryJobs(user: User, id?: string) {
+export const retryJobs = (user: User, id?: string) => asSystem(() => retry(user, id));
+async function retry(user: User, id?: string) {
   const { tx } = await import('./db');
   return tx(async (db) => {
     const rows = await q(`select j.id, j.type, j.payload from jobs j where ${FAILED} and ($1::bigint is null or j.id = $1) for update`, [id ?? null], db);

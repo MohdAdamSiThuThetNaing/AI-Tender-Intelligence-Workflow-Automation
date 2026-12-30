@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { audit } from './audit';
 import { checkPassword, hashPassword, type User } from './auth';
-import { one, q, tx, type Db } from './db';
+import { asSystem, one, q, tx, type Db } from './db';
 import { AppError, badRequest, conflict, notFound } from './errors';
 import { getSettings, type Role } from './settings';
 import { CLOSED } from './workflow';
@@ -11,8 +11,8 @@ const temporary = () => randomBytes(9).toString('base64url');
 type Person = { name: string; role: Role; portfolio: string | null };
 
 export async function userList() {
-  return q(`select u.id, u.email, u.name, u.role, u.portfolio, u.active, u.must_change, u.last_login_at, u.created_at,
-    (select count(*)::int from tenders t where t.responsible_id = u.id and t.stage <> all($1)) as open from users u order by u.active desc, u.name`, [CLOSED]);
+  return asSystem(() => q(`select u.id, u.email, u.name, u.role, u.portfolio, u.active, u.must_change, u.last_login_at, u.created_at,
+    (select count(*)::int from tenders t where t.responsible_id = u.id and t.stage <> all($1)) as open from users u order by u.active desc, u.name`, [CLOSED]));
 }
 async function check(p: Person, db: Db) {
   const { portfolios } = (await getSettings(db)).profile;

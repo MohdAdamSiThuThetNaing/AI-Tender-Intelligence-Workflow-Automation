@@ -1,11 +1,11 @@
 import { isPaused } from './agents/run';
-import { q, type Row } from './db';
+import { asSystem, q, type Row } from './db';
 
 export type Work = { id: string; name: string; at: 'waiting' | 'reading' | 'assessing' | 'ready' | 'failed'; seconds: number; usual: number | null; note: string | null; paused: boolean; tenders: { id: string; title: string; recommendation: string | null }[] };
 
 /** The usual time of an agent: the middle value of its last 20 finished runs. Fewer than 3 runs say nothing. */
 export async function usualTime(agent: 'watcher' | 'analyst') {
-  const r = (await q(`select extract(epoch from finished_at - started_at)::float as s from agent_runs where agent = $1 and status = 'done' and not test order by started_at desc limit 20`, [agent])).map((x) => x.s).sort((a, b) => a - b);
+  const r = (await asSystem(() => q(`select extract(epoch from finished_at - started_at)::float as s from agent_runs where agent = $1 and status = 'done' and not test order by started_at desc limit 20`, [agent]))).map((x) => x.s).sort((a, b) => a - b);
   return r.length < 3 ? null : Math.max(1, Math.round(r[Math.floor(r.length / 2)]));
 }
 

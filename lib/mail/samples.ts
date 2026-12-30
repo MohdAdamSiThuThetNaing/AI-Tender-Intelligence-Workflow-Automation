@@ -1,5 +1,5 @@
 // Invented emails for the simulated mailbox.
-import { q } from '../db';
+import { asSystem, q } from '../db';
 import { buildDates, eml, tenderText } from '../samples';
 
 type Kind = 'tender' | 'digest' | 'addendum' | 'other';
@@ -11,7 +11,8 @@ const T = [
 ];
 export const KINDS: Kind[] = ['tender', 'digest', 'addendum', 'other'];
 
-export async function testMail(kind: Kind) {
+export const testMail = (kind: Kind) => asSystem(() => make(kind));
+async function make(kind: Kind) {
   const d = buildDates(), used = (await q('select reference from tenders where reference is not null')).map((r) => r.reference);
   const next = T.find((t) => !used.includes(t.ref));
   if (kind === 'addendum') {

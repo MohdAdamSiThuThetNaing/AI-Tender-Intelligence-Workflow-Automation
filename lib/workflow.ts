@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { audit } from './audit';
 import { can, mayDecide, visibility, type User } from './auth';
 import { bidCost, record } from './bid';
-import { one, q, tx, type Db, type Row } from './db';
+import { one, ownerRights, q, tx, type Db, type Row } from './db';
 import { saveGenerated } from './documents';
 import { badRequest, conflict, forbidden, notFound } from './errors';
 import { buildProjectPackage, buildProposalPackage } from './handover';
@@ -132,6 +132,8 @@ export async function act(user: User, tenderId: string, a: Action) {
     if (!(await can(user, rule.needs, db))) throw forbidden();
     if (a.version !== t.version) throw conflict('Someone else changed this tender. The page now shows the latest version. Check it and try again.');
     if (!stageAllows(a.action, t.stage)) throw conflict(`This is not possible while the tender is in the stage "${STAGES[t.stage as Stage]}".`);
+
+    if (a.action === 'assign' || a.action === 'confidential') await ownerRights(db); // the person may lose sight of the tender
 
     const reqs = await q('select * from requirements where tender_id = $1 and replaced_at is null order by created_at', [t.id], db);
     const latest = await one('select * from assessments where tender_id = $1 order by created_at desc limit 1', [t.id], db);

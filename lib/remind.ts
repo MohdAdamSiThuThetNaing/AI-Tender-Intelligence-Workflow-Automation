@@ -1,4 +1,4 @@
-import { one, q, tx, type Row } from './db';
+import { asSystem, one, q, tx, type Row } from './db';
 import { activeAbsences, fitsDecision } from './auth';
 import { getSettings } from './settings';
 import { teams, type Line } from './teams';
@@ -61,4 +61,4 @@ async function deliver() {
     return 0;
   }
 }
-export async function checkReminders() { await find(); return deliver(); }
+export const checkReminders = () => asSystem(async () => { await find(); return deliver(); });

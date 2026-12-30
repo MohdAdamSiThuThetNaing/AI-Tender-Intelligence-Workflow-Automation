@@ -70,6 +70,7 @@ export async function importRegister(user: User, content: Buffer) {
         const m = await findMatch(db, { reference: v.reference, title: v.title, client: v.client, hashes: [] });
         if (m && !m.certain) { sum.skipped.push(`Row ${i}: may be the same as ${m.tender.code}. Add the Tender ID to link them.`); continue; }
         if (m) t = (await q('select * from tenders where id = $1 for update', [m.tender.id], db))[0];
+        if (m && !t) { sum.skipped.push(`Row ${i}: this tender is already registered, and you may not open it.`); continue; }
       }
       if (!t) {
         t = (await q(`insert into tenders (title, source, created_by) values ($1,'Excel register',$2) returning *`, [v.title, user.id], db))[0];

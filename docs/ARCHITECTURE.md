@@ -106,6 +106,14 @@ erDiagram
 
 The full definition is in `migrations/0001_init.sql`.
 
+### Row level security
+
+`migrations/0009_row_level_security.sql` holds the rule for who may see a tender. `lib/db.ts` runs every query of a signed-in person inside a transaction as the role `tender_app`, with `app.user_id` and `app.see_confidential` set only for that transaction. `lib/api.ts` and `lib/session.ts` name the person. Without a person the role sees nothing.
+
+- Background work, sign-in, the search for duplicates and totals run with `asSystem` or `allRows`, because they need all tenders.
+- A new table with tender data needs a policy in its migration and its name in `PROTECTED` in `lib/system.ts`. A test fails if a table with a `tender_id` is missing there.
+- `npm run db:migrate` gives `tender_app` the right to use new tables. The database user must be allowed to create roles the first time.
+
 ## Main decisions
 
 **No invented information.** The AI must give an exact quote for every value. `check()` in `lib/intake.ts` searches for that quote in the document. If it is not there, the value is thrown away and the audit log says so. This does not depend on the AI behaving well.

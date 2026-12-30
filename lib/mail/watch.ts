@@ -1,6 +1,6 @@
 import { isPaused } from '../agents/run';
 import { audit } from '../audit';
-import { one, q, tx } from '../db';
+import { asSystem, one, q, tx } from '../db';
 import { createIntake } from '../intake';
 import { mail } from './index';
 import { CursorExpired, MailError, type MailHead, type MailProvider } from './types';
@@ -30,7 +30,8 @@ async function store(p: MailProvider, m: MailHead, failures: number) {
 }
 
 /** Looks for new emails when it is time. Returns the number of emails that were added. */
-export async function checkMail(now = false): Promise<number> {
+export const checkMail = (now = false) => asSystem(() => check(now));
+async function check(now: boolean): Promise<number> {
   const { provider: p } = mail();
   if (!p || (await isPaused('watcher'))) return 0; // new email waits in the mailbox
   await q('insert into mailboxes (provider, mailbox) values ($1,$2) on conflict do nothing', [p.id, p.mailbox]);

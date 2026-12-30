@@ -1,4 +1,4 @@
-import { q, type Db, type Row } from './db';
+import { allRows, q, type Db, type Row } from './db';
 import { normRef, similar } from './text';
 
 /** "Stage 1" and "Stage 2", or 2026 and 2027, look alike but are often different tenders. */
@@ -34,8 +34,9 @@ export type Match = { tender: Row; certain: boolean; why: string };
 /** Looks for a tender that is already registered. Uses the file itself, reference number, client, title and source. */
 export async function findMatch(db: Db | undefined, o: { reference?: string | null; title?: string | null; client?: string | null; hashes: string[]; text?: string }): Promise<Match | null> {
   if (o.hashes.length && !o.reference && !o.title && !o.text) return null;
-  const rows = await q('select id, code, title, reference, client, source, stage from tenders order by created_at desc', [], db);
-  const files = new Set((await q('select distinct tender_id from documents where tender_id is not null and sha256 = any($1)', [o.hashes], db)).map((r) => r.tender_id));
+  // All tenders count, also those this person may not see. Otherwise a second copy could be registered.
+  const [rows, files] = await allRows(db, async () => [await q('select id, code, title, reference, client, source, stage from tenders order by created_at desc', [], db),
+    new Set((await q('select distinct tender_id from documents where tender_id is not null and sha256 = any($1)', [o.hashes], db)).map((r) => r.tender_id))] as const);
   let maybe: Match | null = null;
   for (const t of rows) {
     const bothRefs = !!normRef(o.reference) && !!normRef(t.reference);

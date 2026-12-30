@@ -1,6 +1,6 @@
 import { createHash, randomBytes, scrypt as _scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
-import { one, q, type Db } from './db';
+import { one, q, type Asking, type Db } from './db';
 import { AppError, forbidden } from './errors';
 import { getSettings, type Permission, type Role, type Settings } from './settings';
 
@@ -74,6 +74,9 @@ export async function mayDecide(user: User, kind: Decision, t: { portfolio?: str
 export async function require_(user: User, p: Permission, db?: Db) {
   if (!(await can(user, p, db))) throw forbidden();
 }
+
+/** What the database needs to know about a person. Row level security uses it (migrations/0009). */
+export const asking = async (user: User): Promise<Asking> => ({ id: user.id, confidential: await can(user, 'tender.confidential') });
 
 /**
  * The one rule for who can see which tender. Every list, page, download, export and assistant query uses it.

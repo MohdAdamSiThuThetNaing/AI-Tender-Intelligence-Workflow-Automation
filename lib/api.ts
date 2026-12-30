@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { COOKIE, require_, userFromToken, type User } from './auth';
+import { COOKIE, asking, require_, userFromToken, type User } from './auth';
+import { asUser } from './db';
 import { AppError, badRequest } from './errors';
 import { kick } from './jobs';
 import type { Permission } from './settings';
@@ -17,7 +18,7 @@ export function api(needs: Permission | null, fn: (c: Ctx) => Promise<unknown>, 
       if (!user) throw new AppError(401, 'Please sign in.', 'unauthenticated');
       if (user.mustChange && !beforeNewPassword) throw new AppError(403, 'Choose your own password first.', 'password');
       if (needs) await require_(user, needs);
-      const out = await fn({ req, user, url, params: (await ctx?.params) ?? {} });
+      const params = (await ctx?.params) ?? {}, out = await asUser(await asking(user), () => fn({ req, user, url, params }));
       if (req.method !== 'GET') kick();
       return out instanceof Response ? out : Response.json(out ?? { ok: true });
     } catch (e) { return failure(e, req); }

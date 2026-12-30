@@ -6,7 +6,7 @@ import { watcherPrompt } from '../agents/watcher/prompt';
 import { ai } from '../ai';
 import { audit } from '../audit';
 import { visibility, type User } from '../auth';
-import { one, q, tx, type Db, type Row } from '../db';
+import { asSystem, one, q, tx, type Db, type Row } from '../db';
 import { badRequest, conflict, notFound } from '../errors';
 import { isAiError } from '../label';
 import { getSettings, LEARNERS, type Learner } from '../settings';
@@ -23,7 +23,8 @@ const PROMPT: Record<Learner, string> = {
 type Tried = Omit<Case, 'run' | 'detail'> & { seen: boolean; before: boolean; after: boolean | null; got: string; gotAfter: string | null };
 
 /** Starts a check when people have corrected an agent often enough. Looking is free: no AI is used until there is something to learn. */
-export async function lookForWork() {
+export const lookForWork = () => asSystem(look);
+async function look() {
   if (!process.env.GEMINI_API_KEY || (await isPaused('improver'))) return;
   for (const agent of LEARNERS) {
     const last = await one('select created_at, status from improvements where agent = $1 order by created_at desc limit 1', [agent]);
@@ -42,7 +43,8 @@ export async function requestCheck(user: User, agent: Learner) {
 }
 
 /** Does the waiting checks, one after the other. It runs beside the job queue, so it never holds up a tender. */
-export async function runImprovements() {
+export const runImprovements = () => asSystem(improveAll);
+async function improveAll() {
   await q(`update improvements set status = 'failed', note = 'The check was interrupted.', finished_at = now() where status = 'running' and created_at < now() - interval '30 minutes'`);
   if (await isPaused('improver')) return 0;
   let n = 0;
@@ -156,6 +158,6 @@ export async function improveOverview(user: User) {
   const versions = await q('select l.agent, l.version, l.rules, l.note, l.created_at, u.name as by from lesson_versions l join users u on u.id = l.created_by order by l.version desc');
   return {
     enabled: s.agents.improver.enabled, isAi: !!process.env.GEMINI_API_KEY, minNew: MIN_NEW, checks, gaps: await profileGaps(v.sql, v.param),
-    agents: await Promise.all(LEARNERS.map(async (id) => ({ id, ...s.lessons[id], versions: versions.filter((x) => x.agent === id), prompt: PROMPT[id], fresh: await newCorrections(id, await lastGood(id)) }))),
+    agents: await Promise.all(LEARNERS.map(async (id) => ({ id, ...s.lessons[id], versions: versions.filter((x) => x.agent === id), prompt: PROMPT[id], fresh: await asSystem(async () => newCorrections(id, await lastGood(id))) }))),
   };
 }

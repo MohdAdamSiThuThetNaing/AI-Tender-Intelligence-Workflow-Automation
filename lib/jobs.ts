@@ -1,5 +1,5 @@
 import { pausedJobs } from './agents/run';
-import { one, q, type Db } from './db';
+import { asSystem, one, q, type Db } from './db';
 
 export type JobType = 'intake' | 'assess' | 'sync' | 'handover';
 
@@ -25,7 +25,8 @@ async function next() {
     order by run_at, id for update skip locked limit 1) returning *`, [paused]);
 }
 
-export async function runJobs(max = 100) {
+export const runJobs = (max = 100) => asSystem(() => work(max));
+async function work(max: number) {
   let n = 0;
   for (let job; n < max && (job = await next()); n++) {
     try {
