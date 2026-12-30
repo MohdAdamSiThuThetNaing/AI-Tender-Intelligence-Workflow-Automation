@@ -160,6 +160,21 @@ describe('confidential tenders', () => {
   });
 });
 
+describe('an alert email about a registered tender', () => {
+  const listed = (ref: string, title: string, date: string) => [`Title: ${title}`, `Reference: ${ref}`, 'Client: Alert Town Council', `Publication date: ${date}`, 'Closing: 20 March 2027, 2:00 pm AEST', ''];
+  const alert = () => Buffer.from(['From: alerts@example.test', 'Subject: Weekly tender digest', 'Content-Type: text/plain; charset=utf-8', '', 'This week there are two opportunities.', '', ...listed('AL-101', 'Alert Creek Flood Study', '10 January 2027'), ...listed('AL-102', 'Alert Road Safety Review', '10 January 2027')].join('\r\n'));
+  it('does not question the publication date of the tender document, in either order', async () => {
+    const original = doc('Request for Tender', ...listed('AL-101', 'Alert Creek Flood Study', '6 January 2027'));
+    for (const order of [['a.txt', 'b.eml'], ['b.eml', 'a.txt']]) {
+      await reset();
+      for (const n of order) await upload({ [n]: n === 'a.txt' ? original : alert() });
+      expect(await q('select 1 from tenders')).toHaveLength(2);
+      expect((await tenderBy('AL-101')).publication_date).toBe('2027-01-06');
+      expect(await q(`select 1 from changes where status = 'conflict'`)).toHaveLength(0);
+    }
+  });
+});
+
 describe('Excel register', () => {
   const edit = async (change: (ws: any) => void) => {
     const Excel = (await import('exceljs')).default, wb = new Excel.Workbook();

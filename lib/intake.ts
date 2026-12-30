@@ -88,7 +88,7 @@ async function applyFacts(db: Db, t: Row, facts: Facts, ids: Map<string, string>
     if (!c || (fresh && field === 'title')) { if (c) evidence[field] = proof(c); continue; }
     if (t[col] === null || t[col] === '') { set[col] = c.value; evidence[field] = proof(c); if (!fresh) { await change(field, null, c.value, c); note.push(`${field.replace(/_/g, ' ')} added`); } continue; }
     const same = field === 'reference' ? normRef(baseRef(t[col])) === normRef(baseRef(c.value)) : field === 'client' ? similar(t[col], c.value) > 0.7 : t[col] === c.value;
-    if (COMPARED.includes(field) && !same) { await change(field, t[col], c.value, c, 'conflict'); note.push(`${field} conflicts`); }
+    if (COMPARED.includes(field) && !same) { await change(field, t[col], c.value, c, 'conflict'); note.push(`${field.replace(/_/g, ' ')} conflicts`); }
   }
   const lists: Row = { ...t.lists };
   for (const l of LISTS) {
@@ -157,6 +157,8 @@ async function attach(db: Db, tenderId: string, docs: Doc[], kind: string, userI
 
 async function route(db: Db, a: Analysis, o: Opportunity, docs: Doc[], intake: Row, s: Settings, provider: string): Promise<Outcome> {
   const facts = check(o, docs);
+  // An alert email has its own date. That is not the publication date of the tenders in it.
+  if (a.category === 'digest') delete facts.fields.publication_date;
   const f = facts.fields;
   const get = (k: Field) => f[k]?.value ?? null;
   const hashes = (await q('select sha256 from documents where id = $1', [intake.document_id], db)).map((r) => r.sha256);
