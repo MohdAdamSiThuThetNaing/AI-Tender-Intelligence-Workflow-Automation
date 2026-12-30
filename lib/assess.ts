@@ -1,6 +1,7 @@
 import { agentAi, track } from './agents/run';
 import type { Judgement } from './ai/types';
 import { audit } from './audit';
+import { currentLists, listText } from './changed';
 import { one, q, tx, type Row } from './db';
 import { CRITERIA, getSettings, type Criterion, type Settings } from './settings';
 import { daysLeft } from './text';
@@ -59,7 +60,7 @@ export async function assessTender(id: string) {
   return track('analyst', { label: `${t.code} ${t.title}`, tenderIds: [id] }, async (note) => {
   note({ summary: '', provider: provider.name });
   const addenda = (await q('select filename, items from addenda where tender_id = $1 order by created_at', [id])).map((a) => ({ file: a.filename, changes: a.items.filter((x: any) => x.list === 'amendment').map((x: any) => ({ what: x.what, before: x.before, now: x.after })) })).filter((a) => a.changes.length);
-  const facts = { title: t.title, client: t.client, location: t.location, project_type: t.project_type, scope: t.scope, closing: t.closing_at, lists: t.lists, ...(addenda.length ? { addenda } : {}) };
+  const facts = { title: t.title, client: t.client, location: t.location, project_type: t.project_type, scope: t.scope, closing: t.closing_at, lists: Object.fromEntries(Object.entries(await currentLists(t)).map(([k, v]) => [k, (v as any[]).map((x) => ({ text: listText(x), quote: x.quote }))])), ...(addenda.length ? { addenda } : {}) };
   const j = await provider.judge({ tender: facts, requirements: reqs.map(({ id, text, mandatory }) => ({ id, text, mandatory })), profile: s.profile });
   const verdict = new Map(j.requirements.map((r) => [r.id, r]));
 

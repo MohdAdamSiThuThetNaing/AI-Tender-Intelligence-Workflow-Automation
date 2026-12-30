@@ -2,7 +2,8 @@ import { createServer } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { act, get, reset, tenderBy, upload } from './helpers';
 import { pool, q } from '@/lib/db';
-import { sameStatement } from '@/lib/text';
+import { outdated, withChanges } from '@/lib/changed';
+import { coversInsurance, sameStatement } from '@/lib/text';
 import { addendumNo, baseRef, findMatch, names } from '@/lib/match';
 
 const rfp = (ref: string, title: string) => Buffer.from(`Tender title: ${title}\nReference number: ${ref}\nClient: Harbour Shire Council\nClosing date: 25 January 2027 at 2:00 pm AWST\n\nMandatory requirements\n- Tenderers must hold ISO 9001 certification.`);
@@ -58,6 +59,7 @@ describe('what an addendum changes', () => {
   const lists = (evaluation: string[], deliverables: string[]) => { const l = (x: string[]) => x.map((text) => ({ text, quote: text })); return { evaluation: l(evaluation), deliverables: l(deliverables), qualifications: [], insurance: [], risks: [] }; };
   const need = (text: string) => ({ text, quote: text, category: 'other', mandatory: true });
   const reply = (p: string) => p.startsWith('Compare') ? { criteria: [], requirements: [], risks: [], gaps: [], actions: [], summary: '' }
+    : p.includes('SV-2027-04') ? { category: 'new_tender', confidence: 1, reason: 'r', opportunities: [{ fields: fields({ title: f('Street market study'), reference: f('SV-2027-04'), client: f() }), lists: { ...lists([], []), insurance: [need('Professional indemnity AUD 5m and public liability AUD 10m')], qualifications: [need('Hold ISO 9001'), need('Two market studies within five years'), need('A local office is desirable')] }, requirements: [need('Hold ISO 9001')], amendments: [] }] }
     : p.includes('ADD-01') ? { category: 'addendum', confidence: 1, reason: 'r', opportunities: [{ fields: fields({ reference: f('SV-2027-06 / ADD-01'), publication_date: f('2027-01-26', '26 January 2027') }), lists: lists(['Methodology 30%'], ['Four workshops']), requirements: [need('Total fee not exceeding AUD 280,000 excluding GST')],
       amendments: [{ what: 'M05 collection window', before: '12 April-23 May 2027 inclusive', after: '12 April-30 May 2027 inclusive', quote: '12 April-30 May 2027 inclusive' }, { what: 'Invented', before: null, after: 'Free lunch', quote: 'Lunch is free' }] }] }
       : { category: 'new_tender', confidence: 1, reason: 'r', opportunities: [{ fields: fields({ publication_date: f('2027-01-11', '11 January 2027'), closing: f('2027-02-10T14:30', '10 February 2027, 2:30 pm AWST') }), lists: lists(['Methodology 35%'], ['Three workshops']), requirements: [need('Total fee not exceeding AUD 260,000 excluding GST'), need('Commit to 12 Apr-23 May 2027 collection window'), need('Hold ISO 9001')], amendments: [] }] };
@@ -102,4 +104,29 @@ describe('what an addendum changes', () => {
     expect((await get(t.id)).replaced).toEqual([]);
   });
   it('tells the Analyst what was replaced', () => { const p = prompts.filter((x) => x.startsWith('Compare')).at(-1)!; expect(p).toContain('"before":"12 April-23 May 2027 inclusive","now":"12 April-30 May 2027 inclusive"'); });
+  it('shows the new date beside a list entry that an addendum changed', () => {
+    const d3 = 'D3 Completed collection and raw dataset (Due 4 Jun 2027, 25% fee)', by = (what: string, before: string, after: string) => ({ list: 'amendment', what, before, after });
+    expect(outdated(d3, by('Part D - D3 milestone date', '4 Jun 2027', ''))).toBe(true);
+    expect(outdated('D4 Report (Due 4 Jun 2027)', by('Part D - D3 milestone date', '4 Jun 2027', ''))).toBe(false);
+    expect(outdated('D3 Dataset (Due 14 Jun 2027)', by('D3 milestone date', '4 Jun 2027', ''))).toBe(false);
+    expect(outdated('Price and value for money (15%)', by('Technical methodology weight', '15%', ''))).toBe(false);
+    const x = withChanges({ deliverables: [{ text: d3, filename: 'rfp.pdf' }], evaluation: [{ text: 'Technical methodology (35%)', filename: 'rfp.pdf' }] }, [
+      { filename: 'x_Addendum_02.pdf', items: [by('D3 date', '11 Jun 2027', '18 Jun 2027')] }, { filename: 'x_Addendum_01.pdf', items: [by('D3 milestone date', '4 Jun 2027', '11 Jun 2027'), by('Technical methodology weight', '35%', '30%')] }]);
+    expect(x.deliverables[0]).toMatchObject({ text: d3, now: { after: '18 Jun 2027', file: 'x_Addendum_02.pdf' } });
+    expect(x.evaluation[0].now.after).toBe('30%');
+  });
+  it('never loses an insurance or a qualification that the AI put only in its list', async () => {
+    const whole = 'Professional indemnity AUD 5m and public liability AUD 10m by commencement';
+    expect(coversInsurance(whole, 'Professional indemnity insurance $5 million')).toBe(true);
+    expect(coversInsurance(whole, 'Professional indemnity AUD 5,000,000')).toBe(true);
+    expect(coversInsurance(whole, 'Professional indemnity AUD 10m, cyber AUD 5m')).toBe(false);
+    expect(coversInsurance('Professional indemnity AUD 2m', 'Professional indemnity AUD 5m')).toBe(false);
+    expect(coversInsurance('Fee must not exceed AUD 120,000', 'Workers compensation insurance')).toBe(false);
+
+    await upload({ 'lost.txt': Buffer.from('Street market study\nSV-2027-04\nProfessional indemnity AUD 5m and public liability AUD 10m\nHold ISO 9001\nTwo market studies within five years\nA local office is desirable') });
+    const d = await get((await tenderBy('SV-2027-04')).id);
+    expect(d.requirements.map((r: any) => [r.text, r.category, r.mandatory]).sort()).toEqual([
+      ['A local office is desirable', 'experience', false], ['Hold ISO 9001', 'other', true], ['Professional indemnity AUD 5m and public liability AUD 10m', 'insurance', true], ['Two market studies within five years', 'experience', true]]);
+    expect(d.requirements.every((r: any) => r.quote && r.filename === 'lost.txt')).toBe(true);
+  });
 });

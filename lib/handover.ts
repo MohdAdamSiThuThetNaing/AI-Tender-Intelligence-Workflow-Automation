@@ -1,3 +1,4 @@
+import { currentLists, listText } from './changed';
 import { audit } from './audit';
 import { one, q, type Db, type Row } from './db';
 import { zonedToUtc } from './text';
@@ -21,6 +22,7 @@ export function internalDeadlines(closing: Date | null, tz = 'UTC', now = new Da
 
 /** Everything a separate proposal application needs. The format is described in docs/API.md. */
 export async function buildProposalPackage(db: Db, t: Row) {
+  const lists = await currentLists(t, db);
   const reqs = await q('select r.*, u.name as owner from requirements r left join users u on u.id = r.owner_id where tender_id = $1 and replaced_at is null order by mandatory desc, r.created_at', [t.id], db);
   const docs = await q('select id, filename, kind, version, sha256 from documents where tender_id = $1 order by created_at', [t.id], db);
   const who = await one('select name, email from users where id = $1', [t.responsible_id], db);
@@ -29,7 +31,7 @@ export async function buildProposalPackage(db: Db, t: Row) {
   return {
     schema: 'tender-desk/proposal-handover', schemaVersion: 1, generatedAt: new Date().toISOString(),
     tender: { id: t.id, code: t.code, title: t.title, reference: t.reference, client: t.client, closing: iso(t.closing_at), closingTimeStated: t.closing_has_time, timezone: t.timezone, location: t.location, portfolio: t.portfolio, scope: t.scope, folder: t.folder_path },
-    deliverables: (t.lists.deliverables ?? []).map((d: any) => d.text), evaluationCriteria: (t.lists.evaluation ?? []).map((d: any) => d.text), risks: (t.lists.risks ?? []).map((d: any) => d.text),
+    deliverables: (lists.deliverables ?? []).map(listText), evaluationCriteria: (lists.evaluation ?? []).map(listText), risks: (lists.risks ?? []).map(listText),
     complianceMatrix: reqs.map((r, i) => ({ no: i + 1, requirementId: r.id, requirement: r.text, mandatory: r.mandatory, category: r.category, status: r.status, source: r.quote ? { documentId: r.document_id, page: r.page, quote: r.quote } : null })),
     requiredDocuments: required, submission: { instructions: t.submission_instructions },
     responsibilities: [{ role: 'Tender lead', person: who?.name ?? null, email: who?.email ?? null }],
@@ -40,13 +42,14 @@ export async function buildProposalPackage(db: Db, t: Row) {
 }
 
 export async function buildProjectPackage(db: Db, t: Row) {
+  const lists = await currentLists(t, db);
   const sub = await one('select * from submissions where tender_id = $1', [t.id], db);
   const who = await one('select name, email from users where id = $1', [t.responsible_id], db);
   return {
     schema: 'tender-desk/project-handover', schemaVersion: 1, generatedAt: new Date().toISOString(),
     project: { sourceTenderId: t.id, code: t.code, name: t.title, client: t.client, clientReference: t.reference, location: t.location, portfolio: t.portfolio, scope: t.scope },
     contact: { name: who?.name ?? null, email: who?.email ?? null },
-    deliverables: (t.lists.deliverables ?? []).map((d: any) => d.text), risks: (t.lists.risks ?? []).map((d: any) => d.text),
+    deliverables: (lists.deliverables ?? []).map(listText), risks: (lists.risks ?? []).map(listText),
     commitments: (await q('select text, response from requirements where tender_id = $1 and mandatory and replaced_at is null order by created_at', [t.id], db)).map((r) => ({ requirement: r.text, ourResponse: r.response })),
     submission: sub && { submittedAt: iso(sub.submitted_at), method: sub.method, confirmation: sub.confirmation }, folder: t.folder_path,
   };

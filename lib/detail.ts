@@ -1,6 +1,7 @@
 import { isPaused, pausedJobs } from './agents/run';
 import { can, mayDecide, visibility, type User } from './auth';
 import { bidCost, record } from './bid';
+import { withChanges } from './changed';
 import { getSettings } from './settings';
 import { q, one } from './db';
 import { usualTime } from './progress';
@@ -26,6 +27,7 @@ export async function tenderDetail(user: User, id: string) {
   ]);
   const requirements = allRequirements.filter((r) => !r.replaced_at), replaced = allRequirements.filter((r) => r.replaced_at);
   const addenda = await q('select a.*, u.name as reader from addenda a left join users u on u.id = a.reviewed_by where tender_id = $1 order by a.created_at desc', p);
+  t.lists = withChanges(t.lists, addenda);
   // What the person will get in place of each old requirement, so nothing is replaced unseen.
   for (const x of addenda) for (const k of x.recheck) k.next = newRule(x, k);
   // Files that were added here but name another tender. The other tender is shown only to a person who may see it.
