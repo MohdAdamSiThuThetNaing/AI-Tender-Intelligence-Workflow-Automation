@@ -42,7 +42,10 @@ Status codes: 400 invalid input, 401 not signed in, 403 role not allowed, 404 no
 | GET, POST `/api/users` | POST `{"action":"add","email","name","role","portfolio"}`, `"edit"`, `"switch"` with `active`, or `"reset"`. `add` and `reset` return a first password once | `settings.manage` |
 | POST `/api/password` | `{"current","next"}`. Until a first password is changed, every other call returns 403 with the code `password` | signed in |
 | GET `/api/audit` | Audit log as Excel. Filters: `person`, `action`, `tender`, `from`, `to` | `settings.manage` |
-| GET, POST `/api/system` | Health, failed work and AI cost. POST `{"action":"retry","id"?}` | `settings.manage` |
+| GET `/api/system?view=` | `status` (default), `held`, `errors`, `signin`, `quality` or `history` | `settings.manage` |
+| POST `/api/system` | `{"action":"retry","id"?}`, `{"action":"backup"}` or `{"action":"fixed","id"}` | `settings.manage` |
+| GET `/api/system/summary` | The number of open problems | `settings.manage` |
+| POST `/api/system/error` | `{"message","path"}`, an error in the browser, at most 20 an hour from one person | signed in |
 | GET, PUT `/api/settings` | PUT `{"key","value"}` | `settings.manage` |
 
 ## Actions

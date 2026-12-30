@@ -72,6 +72,12 @@ function useMail(on: boolean) {
   useEffect(() => { if (!news) return; const t = setTimeout(() => setNews(null), 12_000); return () => clearTimeout(t); }, [news]);
   return { unread, news, close: () => setNews(null) };
 }
+/** The number of open problems, for administrators. */
+function useProblems(on: boolean) {
+  const [n, setN] = useState(0);
+  useEffect(() => { if (!on) return; const look = () => { if (!document.hidden) fetch('/api/system/summary').then((r) => (r.ok ? r.json() : null)).then((x) => x && setN(x.problems)).catch(() => {}); }; look(); const i = setInterval(look, 30_000); addEventListener('problems', look); return () => { clearInterval(i); removeEventListener('problems', look); }; }, [on]);
+  return n;
+}
 const Icon = ({ d }: { d: string }) => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d={d} /></svg>;
 /** Remembers a choice about the look in this browser, so the page is right from the first moment. */
 const remember = (k: string, v: string) => { document.documentElement.dataset[k] = v; document.cookie = `${k}=${v}; path=/; max-age=31536000; samesite=lax`; };
@@ -83,12 +89,12 @@ function Theme() {
 }
 /** The frame of every page: menu on the left, search and personal controls on top. */
 export function Frame({ name, role, admin, inbox, budget, children }: { name: string; role: string; admin: boolean; inbox: boolean; budget: 'near' | 'over' | null; children: React.ReactNode }) {
-  const { unread, news, close } = useMail(inbox), path = usePathname(), me = useRef<HTMLDetailsElement>(null);
+  const { unread, news, close } = useMail(inbox), problems = useProblems(admin), path = usePathname(), me = useRef<HTMLDetailsElement>(null);
   const groups: [string, [string, string][]][] = [['', [['/', 'Home'], ...(inbox ? [['/inbox', 'Inbox'] as [string, string]] : []), ['/register', 'Tenders'], ['/assistant', 'Ask AI']]], ['Decide', [['/approvals', 'Approvals'], ['/overview', 'Overview']]], ['Plan', [['/calendar', 'Calendar'], ['/team', 'Reminders']]],
     ['AI', [['/agents', 'Agents'], ...(admin ? [['/evals', 'Evals and prompts'] as [string, string]] : [])]], ...(admin ? [['Admin', [['/users', 'Users'], ['/audit', 'Audit log'], ['/system', 'System health'], ['/settings', 'Settings']]] as [string, [string, string][]]] : [])];
   useEffect(() => { const f = (e: Event) => { if (me.current?.open && !me.current.contains(e.target as globalThis.Node)) me.current.open = false; }; addEventListener('pointerdown', f); return () => removeEventListener('pointerdown', f); }, []);
   const count = unread > 0 && <b className="count" aria-label={`${unread} not opened`}>{unread > 99 ? '99+' : unread}</b>;
-  const item = ([h, l]: string[]) => <Link key={h} href={h} title={l} aria-current={path === h || (h === '/register' && path.startsWith('/tenders/')) ? 'page' : undefined}><Icon d={ICON[h]} /><span>{l}</span>{h === '/inbox' && count}</Link>;
+  const item = ([h, l]: string[]) => <Link key={h} href={h} title={l} aria-current={path === h || (h === '/register' && path.startsWith('/tenders/')) ? 'page' : undefined}><Icon d={ICON[h]} /><span>{l}</span>{h === '/inbox' && count}{h === '/system' && problems > 0 && <b className="count alarm" aria-label={`${problems} open problem${problems === 1 ? '' : 's'}`}>{problems}</b>}</Link>;
   return <div className="shell">
     <div role="status" className="toast-area">{news && path !== '/inbox' && <div className="toast"><div><strong>{news.review ? 'An email needs your help' : news.count > 1 ? `${news.count} tenders in a new email` : 'New tender email'}</strong><div>{news.subject}</div>{news.advice && <div className="small">AI advice: {news.advice}</div>}</div><Link className="btn" href={`/inbox?mail=${news.id}`} onClick={close}>Open</Link><button className="link" onClick={close}>Close</button></div>}</div>
     <aside className="side"><div className="side-head"><div className="brand">Tender Buddy 2.7</div><button className="icon-btn fold" title="Make the menu narrow or wide" aria-label="Make the menu narrow or wide" onClick={() => remember('rail', document.documentElement.dataset.rail === 'on' ? 'off' : 'on')}><Icon d="M4 5h16v14H4zM9.500 5v14" /></button></div>

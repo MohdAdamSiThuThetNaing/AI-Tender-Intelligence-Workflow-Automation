@@ -158,6 +158,7 @@ A confidential tender appears only to the people who may see it, on every page. 
 - **Overview for the board:** closing dates ahead, open tenders by stage, AI advice, results, and the latest human decisions beside the AI advice. All numbers come from the register. **Present** opens any page in full screen with larger text, and the arrow keys show the overview one part at a time.
 - **Search or ask:** Command K (or Ctrl K) finds a tender or passes a question to the assistant, from any page.
 - **Today:** a line of coming closing dates, and the path of each tender through the seven stages.
+- **System health (administrator only):** the state of every part, held-up tenders with the person who can solve them, errors with their number, sign-in activity, AI quality by week, backups, and a history of problems. The menu shows the number of open problems. Real problems also go to the Microsoft Teams channel when one is connected.
 - **Ask AI:** one page for all questions. Choose the Tender Assistant, the Tender Watcher or the Go / No-Go Analyst, and one tender or all of them. The answers show their sources and respect permissions. Ask by typing or by voice, on Home too: the app writes down the question, then answers it in text. Voice needs AI and a microphone.
 - **Approvals:** every tender that waits for a decision, who decides, and the decision brief.
 - **Calendar:** closing dates and internal deadlines of a month, with a warning when dates of one person clash. A closing date opens in Outlook, and all dates download as an `.ics` file.
@@ -249,7 +250,7 @@ npm test
 npm run typecheck
 ```
 
-There are 128 automated tests. 16 run the demonstration scenarios through the real API routes. The others cover damaged files, conflicts, rate limits, concurrent changes, access rules, row level security, wrong tenders, the Improvement Agent, users and the AI budget. They use fixed rules or a local stand-in for Gemini, so they need no key.
+There are 141 automated tests. 16 run the demonstration scenarios through the real API routes. The others cover damaged files, conflicts, rate limits, concurrent changes, access rules, row level security, wrong tenders, the Improvement Agent, users and the AI budget. They use fixed rules or a local stand-in for Gemini, so they need no key.
 
 `npm run accuracy` is a separate test with the real AI service. It reads the synthetic RFP pack, compares the results with the right answers in `scripts/accuracy-truth.ts`, and records the time and the cost. It needs a Gemini key and the pack in `rfp-pack/`, which is not part of this repository. One full run takes about 15 minutes and costs about US$1.80.
 
@@ -286,6 +287,7 @@ The tests erase and rebuild `tender_desk_test`. They refuse any database whose n
 | `migrations/` | Database schema |
 | `tests/`, `samples/` | Automated tests and invented tender files |
 | `scripts/accuracy.ts` | Accuracy test with the real AI service |
+| `scripts/backup.ts` | Makes one backup and checks it |
 | `scripts/rls.ts` | Shows what row level security lets each person see |
 
 ## What is simulated

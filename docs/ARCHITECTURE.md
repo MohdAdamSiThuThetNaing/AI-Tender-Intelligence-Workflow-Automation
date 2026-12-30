@@ -114,6 +114,21 @@ The full definition is in `migrations/0001_init.sql`.
 - A new table with tender data needs a policy in its migration and its name in `PROTECTED` in `lib/system.ts`. A test fails if a table with a `tender_id` is missing there.
 - `npm run db:migrate` gives `tender_app` the right to use new tables. The database user must be allowed to create roles the first time.
 
+### Watching the app
+
+`lib/monitor.ts` runs every minute. It takes the list from `readChecks()` in `lib/system.ts`, writes the start and end of each problem to `problems`, and tells the channel about real problems. `lib/errorlog.ts` counts errors in `app_errors` and removes addresses, keys and ids first. `lib/insight.ts` finds held-up tenders. The tables `problems`, `app_errors`, `sign_ins` and `backups` have row level security without a policy, so no person can read them directly.
+
+Errors are kept for 30 days, sign-ins for 90 days and ended problems for 180 days.
+
+**Restore a backup** into a new, empty database, never over the one in use:
+
+```bash
+createdb tender_desk_restored
+pg_restore --no-owner --dbname=tender_desk_restored ~/tender-buddy-backups/<file>.dump
+```
+
+Then set `DATABASE_URL` to that database and restart the app. The role `tender_app` must exist first. `npm run db:migrate` on any database of the same server creates it.
+
 ## Main decisions
 
 **No invented information.** The AI must give an exact quote for every value. `check()` in `lib/intake.ts` searches for that quote in the document. If it is not there, the value is thrown away and the audit log says so. This does not depend on the AI behaving well.

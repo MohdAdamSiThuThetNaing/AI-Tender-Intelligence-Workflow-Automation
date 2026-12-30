@@ -16,6 +16,7 @@
     "start": "next start -p 3100",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "backup": "tsx --env-file=.env.local scripts/backup.ts",
     "rls:check": "tsx --env-file=.env.local scripts/rls.ts",
     "accuracy": "tsx --env-file=.env.local scripts/accuracy.ts"
   },

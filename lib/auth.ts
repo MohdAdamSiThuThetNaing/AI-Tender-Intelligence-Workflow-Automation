@@ -19,19 +19,22 @@ export async function checkPassword(p: string, stored: string) {
   return timingSafeEqual(await scrypt(p, Buffer.from(salt, 'hex'), 64), Buffer.from(hash, 'hex'));
 }
 
+/** The history of sign-ins never stops a sign-in. */
+const note = (userId: string | null, result: 'ok' | 'wrong' | 'blocked' | 'off') => q('insert into sign_ins (user_id, result) values ($1,$2)', [userId, result]).catch(() => {});
 const tries = new Map<string, { n: number; until: number }>();
 export async function login(email: string, password: string) {
   const key = email.trim().toLowerCase();
   const t = tries.get(key);
-  if (t && t.n >= 8 && t.until > Date.now()) throw new AppError(429, 'Too many attempts. Try again in a few minutes.');
+  if (t && t.n >= 8 && t.until > Date.now()) { await note((await one('select id from users where email = $1', [key]))?.id ?? null, 'blocked'); throw new AppError(429, 'Too many attempts. Try again in a few minutes.'); }
   const u = await one('select * from users where email = $1', [key]);
   const ok = u ? await checkPassword(password, u.password_hash) : (await hashPassword(password), false);
   if (!ok) {
     tries.set(key, { n: (t && t.until > Date.now() ? t.n : 0) + 1, until: Date.now() + 5 * 60_000 });
+    await note(u?.id ?? null, 'wrong');
     throw new AppError(401, 'Email or password is incorrect.');
   }
-  if (!u!.active) throw new AppError(403, 'This account is switched off. Ask an administrator.');
-  tries.delete(key);
+  if (!u!.active) { await note(u!.id, 'off'); throw new AppError(403, 'This account is switched off. Ask an administrator.'); }
+  tries.delete(key); await note(u!.id, 'ok');
   await q('update users set last_login_at = now() where id = $1', [u!.id]);
   const token = randomBytes(32).toString('base64url');
   await q(`insert into sessions values ($1, $2, now() + interval '${HOURS} hours')`, [sha(token), u!.id]);

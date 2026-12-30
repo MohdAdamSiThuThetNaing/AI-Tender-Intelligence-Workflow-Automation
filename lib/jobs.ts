@@ -1,5 +1,9 @@
 import { pausedJobs } from './agents/run';
 import { asSystem, one, q, type Db } from './db';
+import { logError } from './errorlog';
+
+/** An error of background work: on the screen of the server, and for the administrator under System health. */
+const report = (where: string) => (e: any) => { console.error(`[${where}]`, e.message); void logError('background', where, e); };
 
 export type JobType = 'intake' | 'assess' | 'sync' | 'handover';
 
@@ -49,7 +53,7 @@ async function work(max: number) {
   return n;
 }
 
-const g = globalThis as typeof globalThis & { __worker?: NodeJS.Timeout; __busy?: boolean; __watcher?: NodeJS.Timeout; __mail?: boolean; __reminders?: NodeJS.Timeout; __improver?: NodeJS.Timeout; __improving?: boolean; __beat?: number };
+const g = globalThis as typeof globalThis & { __worker?: NodeJS.Timeout; __busy?: boolean; __watcher?: NodeJS.Timeout; __mail?: boolean; __reminders?: NodeJS.Timeout; __improver?: NodeJS.Timeout; __improving?: boolean; __monitor?: NodeJS.Timeout; __beat?: number };
 /** The last moment at which the worker looked for work. */
 export const beat = () => g.__beat ?? null;
 export function kick() {
@@ -57,22 +61,25 @@ export function kick() {
   g.__beat = Date.now();
   if (g.__busy) return;
   g.__busy = true;
-  runJobs().catch((e) => console.error('[jobs]', e.message)).finally(() => { g.__busy = false; });
+  runJobs().catch(report('jobs')).finally(() => { g.__busy = false; });
 }
 /** The tender watcher. It asks every 3 seconds whether it is time to check the mailbox, and then reads what it found. */
 export function watchMail() {
   if (process.env.JOBS === 'manual' || g.__mail) return;
   g.__mail = true;
-  import('./mail/watch').then((m) => m.checkMail()).then((n) => { if (n) kick(); }).catch((e) => console.error('[mail]', e.message)).finally(() => { g.__mail = false; });
+  import('./mail/watch').then((m) => m.checkMail()).then((n) => { if (n) kick(); }).catch(report('mail')).finally(() => { g.__mail = false; });
 }
 export function startWorker() { if (!g.__worker) g.__worker = setInterval(kick, 2000); if (!g.__watcher) g.__watcher = setInterval(watchMail, 3000);
   if (!g.__reminders) g.__reminders = setInterval(remind, 60_000);
+  if (!g.__monitor) g.__monitor = setInterval(monitor, 60_000);
   if (!g.__improver) g.__improver = setInterval(() => startImprovements(true), 5 * 60_000); }
 /** The Improvement Agent works beside the queue, so reading a tender never waits for it. */
 export function startImprovements(look = false) {
   if (process.env.JOBS === 'manual' || g.__improving) return;
   g.__improving = true;
-  import('./improve').then(async (m) => { if (look) await m.lookForWork(); await m.runImprovements(); }).catch((e) => console.error('[improve]', e.message)).finally(() => { g.__improving = false; });
+  import('./improve').then(async (m) => { if (look) await m.lookForWork(); await m.runImprovements(); }).catch(report('improve')).finally(() => { g.__improving = false; });
 }
 /** Looks once a minute for decisions and dates that need a reminder. */
-function remind() { if (process.env.JOBS !== 'manual') import('./remind').then((m) => m.checkReminders()).catch((e) => console.error('[reminders]', e.message)); }
+function remind() { if (process.env.JOBS !== 'manual') import('./remind').then((m) => m.checkReminders()).catch(report('reminders')); }
+/** Looks once a minute whether a part of the app has a problem. */
+function monitor() { if (process.env.JOBS !== 'manual') import('./monitor').then((m) => m.watchSystem()).catch(report('monitor')); }
