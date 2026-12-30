@@ -120,7 +120,7 @@ These rules apply along the way:
 - **Withdraw:** possible from every open stage, with a reason.
 - **Advice is never a decision.** AI cannot move a tender past the pursuit decision.
 
-The names in the table are the default roles. An administrator can change who may do what in **Settings**.
+The names in the table are the default roles. [Who may do what](#who-may-do-what) lists all rights.
 
 ## Menu
 
@@ -133,6 +133,31 @@ The names in the table are the default roles. An administrator can change who ma
 | **Admin** | Users, Audit log, System health, Settings | Administrator only |
 
 A confidential tender appears only to the people who may see it, on every page. This is checked twice: by the application, and by row level security in the database. `npm run rls:check` shows how many tenders the database gives to each person.
+
+## Who may do what
+
+These are the default rights. An administrator can change them in **Settings**. The server checks every request, so a hidden button is never the only protection.
+
+| Right | Administrator | Tender Coordinator | Portfolio Leader | Executive | Project Manager | Reviewer |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| See tenders that are not confidential | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| See confidential tenders | ✓ | ✓ | ✓ | ✓ | Own only | Own only |
+| Add tenders and upload documents | ✓ | ✓ | ✓ | – | – | – |
+| Edit details, assign people, manage folders | – | ✓ | – | – | – | – |
+| Import the Excel register | – | ✓ | – | – | – | – |
+| Decide: Pursue or Decline | – | – | Own portfolio | – | – | – |
+| Decide: Go, No-Go or Hold | – | – | – | ✓ | – | – |
+| Work on compliance and the proposal | – | ✓ | – | – | ✓ | ✓ |
+| Record the submission | – | ✓ | – | – | – | – |
+| Record the result | – | ✓ | ✓ | – | – | – |
+| Users, settings, audit log, system health, agents, evals | ✓ | – | – | – | – | – |
+
+"Own only" means a tender for which this person is the responsible person.
+
+- **No role can do everything.** The person who runs the system does not make tender decisions, and the person who prepares a tender does not approve it.
+- **An administrator can change the rights, also the own rights.** The audit log records every change of the settings. Give this role to few people.
+- **A stand-in** gets the right to decide, and to see confidential tenders if the absent person can, only on the chosen days.
+- **Outside the app,** whoever has the database password, the server or a backup file can read everything, also confidential tenders. Row level security does not protect against that. Keep this access with the people who run the system.
 
 ## Features
 
