@@ -19,7 +19,8 @@ Rules:
 - portfolio: the best match from ${JSON.stringify(portfolios)}, with a quote that supports it, or null.
 - scope: a summary of two or three sentences, with one supporting quote.
 - requirements: things a tenderer must have, hold, accept or submit. The file format, file size and place of the response belong only in submission_instructions. mandatory is true only when the wording makes it compulsory. category: eligibility, insurance, experience, document or other.
-- risks: contract or commercial terms that could hurt the tenderer.
+  A general term that every tenderer accepts by responding, such as one supplier being responsible for the whole contract and its subcontractors, is not a requirement. Put it in "risks".
+- risks: contract or commercial terms that could hurt the tenderer, and such general terms.
 
 File name: ${filename}
 <document>
