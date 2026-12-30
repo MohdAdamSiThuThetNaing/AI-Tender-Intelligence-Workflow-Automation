@@ -8,28 +8,37 @@ All companies, people and tenders in this repository are invented.
 
 ## Demo videos
 
-### Workflow journey (3.5 minutes)
+### Full tour (4 min 42 s)
 
-[![Watch the workflow journey](https://img.youtube.com/vi/cBquXoWvD2M/hqdefault.jpg)](https://youtu.be/cBquXoWvD2M)
+[![Watch the full tour](https://img.youtube.com/vi/j6S9jD5eIe0/hqdefault.jpg)](https://youtu.be/j6S9jD5eIe0)
 
-[Watch the workflow journey on YouTube](https://youtu.be/cBquXoWvD2M). It follows one tender through all seven stages, then shows the pages around them. It was recorded before Ask AI, row level security and the new System health page.
+[Watch the full tour on YouTube](https://youtu.be/j6S9jD5eIe0). It follows one tender from the first email to the final result, then shows every page around it. It shows the current version.
 
 | Time | Part |
 |---|---|
-| [0:00](https://youtu.be/cBquXoWvD2M?t=0) | Introduction |
-| [0:17](https://youtu.be/cBquXoWvD2M?t=17) | Identified: an email becomes a tender |
-| [0:41](https://youtu.be/cBquXoWvD2M?t=41) | Pursuit: advice, Path to Go and approvals |
-| [1:13](https://youtu.be/cBquXoWvD2M?t=73) | Preparation: folder, cost to bid and addendum |
-| [1:41](https://youtu.be/cBquXoWvD2M?t=101) | Go / No-Go: the formal decision |
-| [1:52](https://youtu.be/cBquXoWvD2M?t=112) | Proposal: the compliance matrix |
-| [2:02](https://youtu.be/cBquXoWvD2M?t=122) | Submission and result |
-| [2:21](https://youtu.be/cBquXoWvD2M?t=141) | Calendar and reminders |
-| [2:41](https://youtu.be/cBquXoWvD2M?t=161) | Assistant (now **Ask AI**) and learning agents |
-| [2:58](https://youtu.be/cBquXoWvD2M?t=178) | Board overview and administration |
+| [0:00](https://youtu.be/j6S9jD5eIe0?t=0) | Introduction |
+| [0:17](https://youtu.be/j6S9jD5eIe0?t=17) | Identified: an email becomes a tender |
+| [0:33](https://youtu.be/j6S9jD5eIe0?t=33) | Duplicates, and one email with five tenders |
+| [0:45](https://youtu.be/j6S9jD5eIe0?t=45) | Two closing dates in one document |
+| [0:55](https://youtu.be/j6S9jD5eIe0?t=55) | Pursuit: advice, Path to Go and approvals |
+| [1:27](https://youtu.be/j6S9jD5eIe0?t=87) | Preparation: folder and cost to bid |
+| [1:39](https://youtu.be/j6S9jD5eIe0?t=99) | Addendum, replaced requirements and wrong files |
+| [2:04](https://youtu.be/j6S9jD5eIe0?t=124) | The formal Go / No-Go decision |
+| [2:15](https://youtu.be/j6S9jD5eIe0?t=135) | Proposal: the compliance matrix |
+| [2:25](https://youtu.be/j6S9jD5eIe0?t=145) | Submission |
+| [2:35](https://youtu.be/j6S9jD5eIe0?t=155) | Won and lost |
+| [2:50](https://youtu.be/j6S9jD5eIe0?t=170) | Register and search |
+| [3:01](https://youtu.be/j6S9jD5eIe0?t=181) | Calendar and reminders |
+| [3:18](https://youtu.be/j6S9jD5eIe0?t=198) | Ask AI |
+| [3:30](https://youtu.be/j6S9jD5eIe0?t=210) | Learning agents |
+| [3:39](https://youtu.be/j6S9jD5eIe0?t=219) | Board overview |
+| [3:46](https://youtu.be/j6S9jD5eIe0?t=226) | Confidential tenders and roles |
+| [4:05](https://youtu.be/j6S9jD5eIe0?t=245) | System health, held-up tenders and backups |
+| [4:27](https://youtu.be/j6S9jD5eIe0?t=267) | On any screen |
 
 The screens show sample data. Reading and advice in this video come from the fixed rules, without AI. The mailbox, SharePoint, WorkflowMax and Teams are simulated. The voice is computer-generated.
 
-A [shorter overview (1.5 minutes)](https://youtu.be/cI_p2uqNo64) shows an earlier version of the screens.
+Two shorter videos show earlier versions: the [workflow journey (3.5 minutes)](https://youtu.be/cBquXoWvD2M) and an [overview (1.5 minutes)](https://youtu.be/cI_p2uqNo64).
 
 ### All 16 scenarios (7 minutes)
 
@@ -357,7 +366,7 @@ SharePoint, WorkflowMax and the proposal application are **simulated**, and the 
 
 | Document | Contents |
 |---|---|
-| [Workflow journey video](https://youtu.be/cBquXoWvD2M) | One tender from the first email to the final result |
+| [Full tour video](https://youtu.be/j6S9jD5eIe0) | One tender from the first email to the final result, and every page around it |
 | [Demo video](https://youtu.be/co7Tc-QuEWM) | The 16 scenarios on screen, with spoken explanation |
 | [Architecture](docs/ARCHITECTURE.md) | System diagram, database diagram, main decisions, failure handling, Microsoft Graph plan |
 | [API](docs/API.md) | Routes, actions, errors and handover packages |
