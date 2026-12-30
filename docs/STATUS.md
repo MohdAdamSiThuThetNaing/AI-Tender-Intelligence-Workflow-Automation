@@ -23,7 +23,7 @@ Prices were checked on 24 December 2026. The Flash-Lite price comes from Google'
 - Register with search, filter, sort, Excel export and Excel import with conflict handling
 - Compliance matrix, checklist, internal deadlines, proposal handover and project handover
 - Overview page and presentation mode for the board
-- Assistant that respects permissions and shows its sources
+- Ask AI: one page to ask three agents about one tender or all of them. It respects permissions and shows its sources
 - Asking by voice, up to 60 seconds. The app does not save the recording. Tested with a stand-in AI service
 - Inbox: a tender watcher for a Microsoft 365 mailbox (Microsoft Graph) or a simulated mailbox
 - Addendum summary, reminders, stand-ins, calendar files and cost to bid
@@ -35,10 +35,12 @@ Prices were checked on 24 December 2026. The Flash-Lite price comes from Google'
 - Decision brief: one A4 page for the person who decides, to print or save as PDF
 - Approvals and calendar pages, with a warning about dates that clash
 - User management with a first password that must be changed, an audit log page with Excel export, system health, and a monthly AI budget
-- 116 automated tests, including the 16 demonstration scenarios
+- Row level security: the database hides confidential tenders, and everything about them, from people who may not see them
+- 128 automated tests, including the 16 demonstration scenarios
 
 ## Known limitations
 
+- **Row level security is a second lock, not a wall against everything.** The app signs in to the database with one account and changes to the limited role `tender_app` for each request, so somebody with the database password can still read everything. It decides which tenders are visible. Which actions a role may do is still checked by the application. The tables `jobs` and `improvements` are not covered.
 - **The Improvement Agent has been tested only with a stand-in AI service.** One check runs an agent on up to 8 corrections and 2 to 4 fixed examples, twice, so it costs more than reading one tender. With fewer than 4 mistakes, the test uses the same corrections that the lesson was written from.
 - **Gemini has been tried only with the invented sample files.** Accuracy on real tenders is not measured yet. The automated tests use a stand-in, not the real service.
 - SharePoint, WorkflowMax and the proposal application are simulated. Only the mailbox uses Microsoft Graph.

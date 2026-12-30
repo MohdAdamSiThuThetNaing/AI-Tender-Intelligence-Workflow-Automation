@@ -126,13 +126,13 @@ The names in the table are the default roles. An administrator can change who ma
 
 | Group | Pages | Who sees it |
 |---|---|---|
-| | Home, Inbox, Tenders, Assistant | Everybody. Inbox: people who may add tenders |
+| | Home, Inbox, Tenders, Ask AI | Everybody. Inbox: people who may add tenders |
 | **Decide** | Approvals, Overview | Everybody |
 | **Plan** | Calendar, Reminders | Everybody |
 | **AI** | Agents, Evals and prompts | Evals and prompts: administrator only |
 | **Admin** | Users, Audit log, System health, Settings | Administrator only |
 
-A confidential tender appears only to the people who may see it, on every page.
+A confidential tender appears only to the people who may see it, on every page. This is checked twice: by the application, and by row level security in the database. `npm run rls:check` shows how many tenders the database gives to each person.
 
 ## Features
 
@@ -158,7 +158,7 @@ A confidential tender appears only to the people who may see it, on every page.
 - **Overview for the board:** closing dates ahead, open tenders by stage, AI advice, results, and the latest human decisions beside the AI advice. All numbers come from the register. **Present** opens any page in full screen with larger text, and the arrow keys show the overview one part at a time.
 - **Search or ask:** Command K (or Ctrl K) finds a tender or passes a question to the assistant, from any page.
 - **Today:** a line of coming closing dates, and the path of each tender through the seven stages.
-- **Assistant:** answers questions about one tender or the whole register, shows its sources and respects permissions. Ask by typing or by voice, on Home too: the app writes down the question, then answers it in text. Voice needs AI and a microphone. A person can also ask the Watcher or the Analyst directly.
+- **Ask AI:** one page for all questions. Choose the Tender Assistant, the Tender Watcher or the Go / No-Go Analyst, and one tender or all of them. The answers show their sources and respect permissions. Ask by typing or by voice, on Home too: the app writes down the question, then answers it in text. Voice needs AI and a microphone.
 - **Approvals:** every tender that waits for a decision, who decides, and the decision brief.
 - **Calendar:** closing dates and internal deadlines of a month, with a warning when dates of one person clash. A closing date opens in Outlook, and all dates download as an `.ics` file.
 - **Administration:** users, audit log with Excel export, system health with failed work, and a monthly AI budget that stops the agents before the cost runs away.
@@ -249,7 +249,7 @@ npm test
 npm run typecheck
 ```
 
-There are 116 automated tests. 16 run the demonstration scenarios through the real API routes. The others cover damaged files, conflicts, rate limits, concurrent changes, access rules, wrong tenders, the Improvement Agent, users and the AI budget. They use fixed rules or a local stand-in for Gemini, so they need no key.
+There are 128 automated tests. 16 run the demonstration scenarios through the real API routes. The others cover damaged files, conflicts, rate limits, concurrent changes, access rules, row level security, wrong tenders, the Improvement Agent, users and the AI budget. They use fixed rules or a local stand-in for Gemini, so they need no key.
 
 `npm run accuracy` is a separate test with the real AI service. It reads the synthetic RFP pack, compares the results with the right answers in `scripts/accuracy-truth.ts`, and records the time and the cost. It needs a Gemini key and the pack in `rfp-pack/`, which is not part of this repository. One full run takes about 15 minutes and costs about US$1.80.
 
@@ -286,6 +286,7 @@ The tests erase and rebuild `tender_desk_test`. They refuse any database whose n
 | `migrations/` | Database schema |
 | `tests/`, `samples/` | Automated tests and invented tender files |
 | `scripts/accuracy.ts` | Accuracy test with the real AI service |
+| `scripts/rls.ts` | Shows what row level security lets each person see |
 
 ## What is simulated
 
