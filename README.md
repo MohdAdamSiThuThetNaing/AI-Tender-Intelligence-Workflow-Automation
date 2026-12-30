@@ -246,7 +246,7 @@ npm test
 npm run typecheck
 ```
 
-There are 115 automated tests. 16 run the demonstration scenarios through the real API routes. The others cover damaged files, conflicts, rate limits, concurrent changes, access rules, wrong tenders, the Improvement Agent, users and the AI budget. They use fixed rules or a local stand-in for Gemini, so they need no key.
+There are 116 automated tests. 16 run the demonstration scenarios through the real API routes. The others cover damaged files, conflicts, rate limits, concurrent changes, access rules, wrong tenders, the Improvement Agent, users and the AI budget. They use fixed rules or a local stand-in for Gemini, so they need no key.
 
 `npm run accuracy` is a separate test with the real AI service. It reads the synthetic RFP pack, compares the results with the right answers in `scripts/accuracy-truth.ts`, and records the time and the cost. It needs a Gemini key and the pack in `rfp-pack/`, which is not part of this repository.
 

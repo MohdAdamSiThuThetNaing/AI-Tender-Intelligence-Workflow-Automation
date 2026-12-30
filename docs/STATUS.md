@@ -35,7 +35,7 @@ Prices were checked on 24 December 2026. The Flash-Lite price comes from Google'
 - Decision brief: one A4 page for the person who decides, to print or save as PDF
 - Approvals and calendar pages, with a warning about dates that clash
 - User management with a first password that must be changed, an audit log page with Excel export, system health, and a monthly AI budget
-- 115 automated tests, including the 16 demonstration scenarios
+- 116 automated tests, including the 16 demonstration scenarios
 
 ## Known limitations
 
@@ -46,6 +46,7 @@ Prices were checked on 24 December 2026. The Flash-Lite price comes from Google'
 - **Reminders in Microsoft Teams have been tested only against a local stand-in**, not yet with a real channel.
 - "Check these again" in an addendum compares wording, numbers and the old text that the addendum names. A replaced requirement counts in the score until a person presses "Replaced by the addendum". The app never removes one by itself.
 - An addendum that arrives after a newer one does not change the closing date by itself. A person chooses.
+- When one document states two closing dates, the app uses the earlier one, shows both and asks a person. It finds dates written like "24 February 2027", not like "24/02/2027".
 - An addendum that arrives before its tender waits under "Needs your help". It is read again by itself when the tender is registered, if its text names the reference number.
 - The watcher asks for new email every 15 seconds. Microsoft push notifications are not used, because they need a public web address.
 - Sign-in uses email and password. Entra ID is not connected.
