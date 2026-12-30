@@ -140,9 +140,11 @@ A confidential tender appears only to the people who may see it, on every page.
 - **Four agents:** the Tender Watcher reads, the Go / No-Go Analyst compares, the Tender Assistant answers, and the Improvement Agent learns from corrections. Each has its own prompt, switch, test and list of work, on the **Agents** page. They work through the job queue and never call each other. People make every decision.
 - **Inbox and tender watcher:** reads new email from a Microsoft 365 mailbox through Microsoft Graph, about every 15 seconds. A tender email is registered, matched and assessed by itself, with a Go, Hold or No-Go advice. People still make every decision. Without Azure settings, a clearly labelled simulated mailbox is used. See [Mailbox](docs/MAILBOX.md).
 - **Evidence:** every extracted value keeps its source quote. If the quote is not in the document, the value is thrown away.
-- **Email classification:** new tenders, digests, addenda, deadline extensions, correspondence, Go / No-Go messages, outcomes and general email. An addendum updates the existing tender.
+- **Two closing dates:** when one document states two closing dates, the app uses the earlier one, shows both and asks a person to choose.
+- **No lost requirement:** an insurance or qualification that the AI puts only in its list is added to the requirements by code, with its source.
+- **Email classification:** new tenders, digests, addenda, deadline extensions, correspondence, Go / No-Go messages, outcomes and general email. An addendum updates the existing tender. If it arrives before its tender, it waits and is read again as soon as the tender is registered.
 - **Live progress:** each new file shows its real step (received, reading, comparing, ready), the time so far and the usual time.
-- **Addendum summary:** shows the old and new values, the new requirements and which older ones to check again. One press marks an old requirement as replaced: it leaves the score, the new rule takes its place, and it can be undone. The tender cannot go to review, Go or submission until a person has read it.
+- **Addendum summary:** shows the old and new values, the new requirements and which older ones to check again. One press marks an old requirement as replaced: it leaves the score, the new rule takes its place, and it can be undone. A deliverable or an evaluation weight that changed shows its new value beside the old text. The tender cannot go to review, Go or submission until a person has read it.
 - **Reminders:** decisions that wait too long and closing dates, sent to Microsoft Teams or to a simulated channel. See [docs/REMINDERS.md](docs/REMINDERS.md).
 - **Cover:** a stand-in decides while a person is away, only on the chosen days. The record shows both names.
 - **Cost to bid:** estimated hours, cost and share of the contract value beside the decision. People enter the hours; AI does not guess them.
@@ -234,6 +236,7 @@ The [demo video](https://youtu.be/co7Tc-QuEWM) and the [demonstration script](do
 4. Fixed rules come last:
    - A mandatory requirement that is not met, or a closing date that has passed, gives No-Go.
    - A mandatory requirement that is not checked or not known limits the advice to Hold.
+   - "Not met" needs a plain statement or a limit that is too low. If the company profile is only incomplete, the requirement is "To check".
    - If less than 60% of the total weight could be judged, the advice is Hold.
 
 The weights, thresholds and company profile are starting values. An administrator can change them in **Settings**. The code is `score()` in [`lib/assess.ts`](lib/assess.ts).
@@ -248,7 +251,16 @@ npm run typecheck
 
 There are 116 automated tests. 16 run the demonstration scenarios through the real API routes. The others cover damaged files, conflicts, rate limits, concurrent changes, access rules, wrong tenders, the Improvement Agent, users and the AI budget. They use fixed rules or a local stand-in for Gemini, so they need no key.
 
-`npm run accuracy` is a separate test with the real AI service. It reads the synthetic RFP pack, compares the results with the right answers in `scripts/accuracy-truth.ts`, and records the time and the cost. It needs a Gemini key and the pack in `rfp-pack/`, which is not part of this repository.
+`npm run accuracy` is a separate test with the real AI service. It reads the synthetic RFP pack, compares the results with the right answers in `scripts/accuracy-truth.ts`, and records the time and the cost. It needs a Gemini key and the pack in `rfp-pack/`, which is not part of this repository. One full run takes about 15 minutes and costs about US$1.80.
+
+| Result with `gemini-3.5-flash`, 30 December 2026 | |
+|---|---|
+| First full run | 215 of 230 checks |
+| Last full run | 244 of 246 checks |
+| The two misses | One Hold instead of Go, and one empty project type |
+| Reading and assessing one RFP | About 41 seconds and US$0.09 |
+
+The same ten invented documents were used to find problems and to check the fixes, so real tenders may give other results. The check for two closing dates was added after the last full run.
 
 The tests erase and rebuild `tender_desk_test`. They refuse any database whose name does not end in `_test`.
 
@@ -261,6 +273,7 @@ The tests erase and rebuild `tender_desk_test`. They refuse any database whose n
 | `lib/agents/` | The four agents: prompts, registry, runs and tests |
 | `lib/ai/` | Connection to Gemini, and the fixed rules |
 | `lib/intake.ts`, `lib/match.ts` | Reading files, checking quotes, finding duplicates |
+| `lib/closing.ts`, `lib/changed.ts` | Second closing dates, and list entries that an addendum changed |
 | `lib/assess.ts` | Scoring and advice |
 | `lib/workflow.ts` | Stages, permissions and human decisions |
 | `lib/mail/` | Microsoft Graph mailbox, simulated mailbox and the tender watcher |
@@ -272,6 +285,7 @@ The tests erase and rebuild `tender_desk_test`. They refuse any database whose n
 | `lib/jobs.ts` | Background work and retries |
 | `migrations/` | Database schema |
 | `tests/`, `samples/` | Automated tests and invented tender files |
+| `scripts/accuracy.ts` | Accuracy test with the real AI service |
 
 ## What is simulated
 
