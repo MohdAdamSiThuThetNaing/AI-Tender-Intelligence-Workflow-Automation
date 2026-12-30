@@ -35,7 +35,7 @@ Prices were checked on 24 December 2026. The Flash-Lite price comes from Google'
 - Decision brief: one A4 page for the person who decides, to print or save as PDF
 - Approvals and calendar pages, with a warning about dates that clash
 - User management with a first password that must be changed, an audit log page with Excel export, system health, and a monthly AI budget
-- 113 automated tests, including the 16 demonstration scenarios
+- 115 automated tests, including the 16 demonstration scenarios
 
 ## Known limitations
 
@@ -54,6 +54,7 @@ Prices were checked on 24 December 2026. The Flash-Lite price comes from Google'
 - Search uses PostgreSQL full-text search, not embeddings, so it can miss passages that use different words.
 - Without a key, the rules read only clearly labelled documents, judge 5 of 11 criteria and answer a few fixed questions.
 - Resource availability and commercial value are weak scores: the profile does not show who is free, and many tenders do not state a budget.
+- A requirement that the company profile does not fully show is "To check", so the advice is Hold and not No-Go. Only a plain statement or a limit that is too low gives "Not met". The advice is only as good as the profile.
 - A person can change whether a requirement is met, but not whether it is mandatory.
 - The AI cost is an estimate from counted tokens and the prices in System health. Work that already runs is finished, so the cost can end a little above the limit.
 - There is no backup and no rule for how long data is kept. Both belong to the place where the app is hosted.
