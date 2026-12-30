@@ -118,6 +118,8 @@ async function main() {
     const a = (await one('select * from assessments where tender_id = $1 order by created_at desc limit 1', [t.id]))!, reqs = await reqsOf(t.id);
     add('Go / No-Go', r.file, `${COMPANIES[c].label}${step}`, want === 'not No-Go' ? a.recommendation !== 'No-Go' : a.recommendation === want, want, `${a.recommendation}, score ${a.score}`);
     if (c === 'strong') { const wrong = reqs.filter((x) => x.mandatory && x.status === 'not_met'); add('Requirement judgements', r.file, 'No requirement is wrongly judged as failed', !wrong.length, 'none', wrong.map((x) => `${x.text}: ${x.rationale}`).join(' | ') || 'none'); }
+    if (c === 'partial') { const two = reqs.filter((x) => x.mandatory && /two .*business cases?/i.test(x.text)); add('Requirement judgements', r.file, `A list with too few projects is to be checked, not failed${step}`, two.length > 0 && two.every((x) => x.status === 'unknown'), 'unknown', two.map((x) => `${x.status}: ${x.rationale}`).join(' | ') || 'requirement not found'); }
+    if (c === 'role') { const lead = reqs.filter((x) => x.mandatory && /fieldwork manager/i.test(x.text)); add('Requirement judgements', r.file, `A project manager is not taken for a fieldwork manager${step}`, lead.length > 0 && lead.every((x) => x.status === 'unknown'), 'unknown', lead.map((x) => `${x.status}: ${x.rationale}`).join(' | ') || 'requirement not found'); }
     if (c === 'insurance') { const pi = reqs.filter((x) => x.mandatory && /indemnity/i.test(x.text)), need = wanted(c, n) === 'No-Go' ? 'not_met' : 'met'; add('Requirement judgements', r.file, `Professional indemnity is judged as ${need}`, pi.length > 0 && pi.every((x) => x.status === need), need, pi.map((x) => `${x.status}: ${x.text}`).join(' | ')); }
     notes.push({ kind: 'advice', company: c, rfp: r.ref, step, recommendation: a.recommendation, score: a.score, explanation: a.explanation, criteria: a.criteria.map((x: any) => ({ key: x.key, score: x.score, reason: x.reason })), requirements: reqs.map((x) => ({ text: x.text, mandatory: x.mandatory, status: x.status, reason: x.rationale })) });
   };
@@ -129,7 +131,9 @@ async function main() {
   if (!quick) { console.log('\n2. Advice before the addendum'); await advise('offshore', 2, ', before the addendum', 'not No-Go'); }
   console.log('\n3. Read the addenda'); for (const a of addenda) await amend(a);
   console.log('\n4. The same files again'); await same(RFPS[0].file, RFPS[0].ref); await same(ADDENDA[0].file, RFPS[0].ref);
-  console.log('\n5. Go / No-Go advice'); for (const c of Object.keys(COMPANIES) as Company[]) for (let n = 0; n < rfps.length; n++) if (!quick || c !== 'offshore') await advise(c, n, '');
+  console.log('\n5. Go / No-Go advice'); for (const c of (Object.keys(COMPANIES) as Company[]).filter((x) => !['partial', 'role'].includes(x))) for (let n = 0; n < rfps.length; n++) if (!quick || c !== 'offshore') await advise(c, n, '');
+  console.log('\n   The same incomplete profile three times'); for (let n = 1; n <= 3; n++) await advise('partial', 0, `, time ${n}`, 'Hold');
+  if (!quick) for (let n = 1; n <= 3; n++) await advise('role', 5, `, time ${n}`, 'Hold');
   console.log('\n6. Addendum 01 arrives after Addendum 02'); await fresh(); seen = new Set();
   await read(RFPS[0].file, 'late'); const second = await read(ADDENDA[1].file, 'late'), first = await read(ADDENDA[0].file, 'late'), both = [second, first].every((i) => i.result?.[0]?.outcome === 'updated');
   const late = await tender(RFPS[0].ref); add('Closing dates', ADDENDA[0].file, 'A late, older addendum does not bring back an old date', both && late?.closing_at?.toISOString() === ADDENDA[1].closing, ADDENDA[1].closing, `${late?.closing_at?.toISOString()}${both ? '' : ', but an addendum did not find its tender'}`);

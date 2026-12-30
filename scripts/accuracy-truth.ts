@@ -49,6 +49,8 @@ export const COMPANIES = {
   strong: { label: 'Meets every requirement', want: 'Go', profile: { ...base, company: 'Test company A (invented)', notes: PROMISES + AU } },
   insurance: { label: 'Professional indemnity only AUD 2m', want: 'No-Go for 01, 03, 04, 06; not No-Go for 02, 05', profile: { ...base, company: 'Test company B (invented)', insurance: ['Public liability insurance $20 million', 'Professional indemnity insurance $2 million'], notes: `${PROMISES}${AU} Our insurer has refused in writing to raise our professional indemnity cover above $2 million, so we cannot give an undertaking for more.` } },
   offshore: { label: 'Data is processed in Singapore', want: 'No-Go for 03 after its addendum; not No-Go for the others', profile: { ...base, company: 'Test company C (invented)', notes: `${PROMISES} Our data platform stores and processes all project data in Singapore. We cannot move it to Australia.` } },
+  partial: { label: 'Lists one of the two business cases', want: 'Hold for 01 every time, because a person must confirm the second one', profile: { ...base, company: 'Test company D (invented)', projects: ['One public infrastructure business case for an Australian council, completed 2024', ...base.projects.slice(1)], notes: PROMISES + AU } },
+  role: { label: 'Has project managers but no fieldwork manager', want: 'Hold for 06 every time, because a person must confirm the fieldwork manager', profile: { ...base, company: 'Test company E (invented)', personnel: [...base.personnel.filter((x) => !/fieldwork/i.test(x)), 'Four project managers'], notes: PROMISES + AU } },
 } as const;
 export type Company = keyof typeof COMPANIES;
 /** What the advice must be. "not No-Go" means Go or Hold: a Hold is right while something must still be checked. */
